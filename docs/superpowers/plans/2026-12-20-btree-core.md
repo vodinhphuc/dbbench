@@ -13,6 +13,11 @@
 plus a benchmark that answers RQ1 and RQ2 with page-I/O evidence, a REPL demo, charts and a report
 skeleton, all ready before the exam on 2026-12-26.
 
+**Lecture alignment (decided 2026-12-20):** the default insert and delete are the course lecture's one-pass algorithms
+(Lecture 6 = CLRS ch. 18: `B-TREE-INSERT`/`SPLIT-CHILD`/`INSERT-NONFULL`, and `B-TREE-DELETE` cases 1, 2a–c, 3a–b). The spec's
+bottom-up algorithms are RQ2 variants. A new tree starts as an empty root leaf (`B-TREE-CREATE`). The code reports height as
+levels L; the report states the lecture's theorem in edges, h = L − 1.
+
 **Architecture:** Layers, each importing only the layers below it (SPEC §4.1): `storage/pager` (file of fixed pages,
 I/O counters, free list) → `storage/page` (byte-level codec: header, slotted cells, meta, checksum,
 capacity) → `storage/bufferpool` (Clock, pin/unpin, dirty) → `btree` (implements `index.Index`).
@@ -258,8 +263,8 @@ holds metadata, and the slotted page layout (SPEC §5.0 Fig. 3).
 
 ## Night 2: buffer pool, search, insert
 
-Theory refresh: why caching the top levels makes lookups cheap, pinning, search cost O(log_t n),
-the height bounds (A3), and split on overflow (A6).
+Theory refresh: why caching the top levels makes lookups cheap, pinning, search cost Θ(h) pages and O(t·h) CPU (slide 18),
+the height theorem (slides 13–14, A3), and the one-pass split (slides 20–28).
 
 ### Task 8 [AUTHOR]: Buffer pool with Clock
 
@@ -286,38 +291,44 @@ the height bounds (A3), and split on overflow (A6).
 - [ ] **Step 4: Run** `go test ./storage/...`. Expected: PASS.
 - [ ] **Step 5: Commit** `"bufferpool: clock, pins, dirty write-back (REQ-BP-01..05)"`
 
-### Task 9 [AUTHOR]: B-tree `Open`/`Close`, node access, `Get`
+### Task 9 [AUTHOR]: B-tree `Open`/`Close` (B-TREE-CREATE), node access, `Get` (B-TREE-SEARCH)
 
-**Files:** Create `btree/options.go`, `tree.go`, `node.go`, `search.go`, `tree_test.go`.
+**Files:** Create `btree/options.go`, `tree.go`, `node.go`, `search.go`, `tree_test.go`, `helpers_test.go`.
 
 **Interfaces:**
 - Consumes: pool (Task 8), page codec (Tasks 4–5), `index` and `config` (Task 7).
 - Produces:
   - `type TreeOptions struct { SplitTiming SplitTiming; SplitRatio SplitRatio; Overflow Overflow; Delete DeletePolicy;
-    NodeSearch NodeSearch; MaxKeys int }`, with enums named as in SPEC §5.5 (`OnOverflow`, `SplitPreemptive`, `Even5050`, `Skewed9010`,
-    `SplitNow`, `RedistributeFirst`, `FixUnderflow`, `DeletePreemptive`, `Lazy`, `Binary`, `Linear`). `MaxKeys` = 0 uses the formula;
-    tests set 3 (t = 2) or 5 (t = 3).
+    NodeSearch NodeSearch; MaxKeys int }`. **The zero value of every enum is the lecture default**:
+    `SplitPreemptive` (default) | `SplitOnOverflow`; `Even5050` | `Skewed9010`; `SplitNow` | `RedistributeFirst`;
+    `DeletePreemptive` (default) | `DeleteFixUnderflow` | `DeleteLazy`; `Binary` | `Linear`. `MaxKeys` = 0 uses the formula;
+    tests set 3 (t = 2) or 5 (t = 3, as in the lecture's examples).
   - `type Options struct { PageSize, KeySize, ValueSize, PoolFrames int; Tree TreeOptions }`.
-  - `func Open(path string, opts Options) (*Tree, error)`. A new file writes the meta page (root 0 = empty, height 0).
+  - `func Open(path string, opts Options) (*Tree, error)`. A **new file follows `B-TREE-CREATE`** (lecture slide 19): it allocates one page,
+    initialises it as an empty **leaf root** (`n = 0`), writes it, then writes the meta page with `root_page` = that page and `height` = 1.
     An existing file decodes the meta, returns `page.ErrBadMeta` (wrapped) on a page size, key or value size, or engine mismatch,
     and calls `pager.RestoreFreeList`.
   - `(*Tree) Get(key []byte) ([]byte, bool, error)` returns a **copy** (REQ-IDX-06). `(*Tree) Close() error` flushes first.
   - `init()` registers `"btree"` with `index.Register`, mapping `config.Run` → `Options`.
   - Cell layout (SPEC §5.0 Fig. 3): `child u64 (LE) | key | value`. `aux1` = rightmost child. Leaf ⇔ flags bit 0.
-- **Spec update in this task (SPEC §0.2 rule 6):** in `research/SPEC.md`, REQ-TH-02, replace "page 512 B" with "`TreeOptions.MaxKeys`
-  = 3 or 5 (page size stays ∈ {4096, 8192, 16384})". Commit it separately.
+  - Test helpers (`helpers_test.go`), used by Tasks 10, 11, 13 and 18–20:
+    `letterKey(s string) []byte` (the letters, then zero padding up to `KeySize`, so byte order = alphabetical order);
+    `buildTree(t *testing.T, tr *Tree, levels [][]string)`, which writes a tree given level by level, each node as a space-separated string
+    (e.g. `{{"G M P X"}, {"A C D E", "J K", "N O", "R S T U V", "Y Z"}}`), and points the meta at its root;
+    `levels(t *testing.T, tr *Tree) [][]string`, which reads the tree back in the same format.
 
 - [ ] **Step 1: Write the tests:**
-  - `TestEmptyTreeGet`: `Get` on a new tree returns `found == false`.
-  - `TestHandBuiltTwoLevelSearch` (T-BT-01): build a root [20] with leaves [10] and [30, 40] directly through the pool and codec,
-    then point the meta's root at it. `Get(30)` finds it; `Get(25)` doesn't. A key in the root needs exactly **1 fetch** (`IO().Fetches` delta == 1),
-    and a key in a leaf needs 2.
+  - `TestCreateEmptyRootLeaf`: a new tree has `Stats().Height == 1`, its root page is a leaf with 0 keys, and `Get` returns `found == false`.
+  - `TestHelpersRoundTrip`: `levels(buildTree(x)) == x` for the lecture's slide 30 tree (t = 3).
+  - `TestSearchStopsEarly` (T-BT-01, lecture slide 17): on the slide 30 tree, `Get(M)` (in the root) needs exactly **1 fetch**
+    (`IO().Fetches` delta), `Get(K)` needs 2, and `Get(H)` returns not found after 2 fetches.
   - `TestReopenWrongConfig` (Review Focus 1): create with 4096/16/100, close, reopen with value size 500 → `errors.Is(err, page.ErrBadMeta)`.
   - `TestGetReturnsCopy` (Review Focus 4): mutating the returned slice and calling `Get` again gives the original value.
 - [ ] **Step 2: Run.** Expected: FAIL.
-- [ ] **Step 3: Implement `Get`** as the loop from SPEC §5.0 A5: fetch, search in the node (binary over slots), descend, unpin.
+- [ ] **Step 3: Implement `Get`** following `B-TREE-SEARCH` (slide 17), as a loop instead of recursion: fetch, search in the node
+  (binary over slots by default), return on a hit, return not found at a leaf, otherwise descend into `c_i` and unpin the parent.
 - [ ] **Step 4: Run.** Expected: PASS.
-- [ ] **Step 5: Commit** `"btree: open, meta, search (REQ-BT-01, REQ-IDX-06)"`
+- [ ] **Step 5: Commit** `"btree: create, meta, search (REQ-BT-01, REQ-IDX-06)"`
 
 ### Task 10 [AUTHOR]: Invariant checker
 
@@ -325,39 +336,50 @@ the height bounds (A3), and split on overflow (A6).
 
 **Interfaces:**
 - Produces: `(*Tree) Check() error`, verifying the 5 invariants of SPEC §5.5 plus `pool.PinnedFrames() == 0`.
-  It relaxes invariant 2 for the rightmost node of each level when `SplitRatio == Skewed9010`, and to "≥ 1 key" when `Delete == Lazy`.
+  It relaxes invariant 2 for the rightmost node of each level when `SplitRatio == Skewed9010`, and to "≥ 1 key" when `Delete == DeleteLazy`.
   Errors name the invariant and the page id (e.g. `ErrInvariant` wrapped as `"inv 4: leaf depth 3 != 2 at page 17"`).
 
-- [ ] **Step 1: Write the tests** (T-CHK-04): on hand-built trees (as in Task 9), break one invariant each and expect `Check` to report it:
+- [ ] **Step 1: Write the tests** (T-CHK-04): on trees built with `buildTree` (Task 9), break one invariant each and expect `Check` to report it:
   unsorted keys; a non-root node below t − 1 keys; leaves at different depths; a child referenced twice. A valid tree → `nil`.
 - [ ] **Step 2: Run.** Expected: FAIL.
 - [ ] **Step 3: Implement** a recursive walk carrying (depth, lower bound, upper bound) and a visited set.
 - [ ] **Step 4: Run.** Expected: PASS.
 - [ ] **Step 5: Commit** `"btree: invariant checker (REQ-CHK-01,04,05)"`
 
-### Task 11 [AUTHOR]: `Put` with split on overflow (50/50)
+### Task 11 [AUTHOR]: `Put`, the lecture's one-pass insert (B-TREE-INSERT, SPLIT-CHILD, INSERT-NONFULL)
 
 **Files:** Create `btree/insert.go`, `insert_test.go`.
 
 **Interfaces:**
-- Produces: `(*Tree) Put(key, value []byte) error` (overwrites an existing key in place); `Stats().Splits` counts splits;
-  `Stats().Height` / meta height are updated when the root splits.
-- **Decided here:** split on overflow builds the 2t entries in a **scratch slice of cells** in memory, not in the page,
-  because when K is odd (e.g. K = 129 at 16 KB), 2t entries don't fit in one page. Which side gets the extra key in a 50/50 split is the author's
-  choice; record it in a comment, because the small-tree shape tests depend on it.
+- Produces: `(*Tree) Put(key, value []byte) error` (an existing key gets its value overwritten in place); `Stats().Splits` counts splits;
+  `Stats().Height` and the meta height go up by 1 when the root splits.
+- The algorithm is lecture slides 20–28. A node is **full** at 2t − 1 keys. Its **median** is key t. `SPLIT-CHILD` leaves t − 1 keys in y,
+  moves keys t+1..2t−1 (and children t+1..2t) to the new node z, and lifts key t into the parent x. `INSERT` splits a full root first:
+  a new root s, `c₁[s] = r`, `SPLIT-CHILD(s, 1)`. `INSERT-NONFULL` splits any full child **before** descending into it. A split always works
+  on a node of exactly 2t − 1 keys, which always fits in its page, so no scratch buffer is needed.
+- Overwrite check: before any split, a lookup decides whether the key exists (REQ-BT-02). If it does, its value is overwritten
+  in place and no split happens.
 
 - [ ] **Step 1: Write the tests:**
-  - `TestInsertSmallTreeShapes` (T-BT-02/06): with `MaxKeys: 3` (t = 2), insert 10, 20, 30, 40, 50, 60 and assert the levels after each split
-    (the shapes follow the author's choice), `Splits` count, and `Check() == nil` after every insert.
-  - `TestInsertRandom100k`: 100,000 random keys (seeded) → all found; `Check() == nil`;
-    `⌈log_{2t}(n+1)⌉ ≤ Height ≤ ⌊log_t((n+1)/2)⌋ + 1` (REQ-BT-05).
+  - `TestInsertLectureExample` (T-BT-02/06, lecture slides 30–33, `MaxKeys: 5` so t = 3): `buildTree` the slide 30 tree
+    `{{"G M P X"}, {"A C D E", "J K", "N O", "R S T U V", "Y Z"}}`, then insert and assert `levels` after each step:
+    - `B` → `{{"G M P X"}, {"A B C D E", "J K", "N O", "R S T U V", "Y Z"}}` (no split)
+    - `Q` → `{{"G M P T X"}, {"A B C D E", "J K", "N O", "Q R S", "U V", "Y Z"}}` (leaf split, T goes up)
+    - `L` → `{{"P"}, {"G M", "T X"}, {"A B C D E", "J K L", "N O", "Q R S", "U V", "Y Z"}}` (root split, the height grows to 3)
+    - `F` → `{{"P"}, {"C G M", "T X"}, {"A B", "D E F", "J K L", "N O", "Q R S", "U V", "Y Z"}}`
+
+    Also check the cumulative `Splits` = 0, 1, 2, 3 (the root split counts once), `Height` = 2, 2, 3, 3, and `Check() == nil` after each step.
+  - `TestInsertSpecPageNumbers` (SPEC §5.0 A6, `MaxKeys: 3`, t = 2): inserting 10, 20, 30, 40, 50, 60 into an empty tree gives the
+    page-numbered shapes shown there (root p2 [20 40] over p1 [10], p3 [30], p4 [50 60]).
+  - `TestInsertRandom100k`: 100,000 random keys (seeded) → all found; `Check() == nil`; with L = `Height`,
+    `⌈log_{2t}(n+1)⌉ ≤ L ≤ ⌊log_t((n+1)/2)⌋ + 1`. That is the lecture's theorem h ≤ log_t((n+1)/2) with h = L − 1 (REQ-BT-05).
   - `TestOverwrite` (Review Focus 5): `Put` the same key twice → the second value is returned, and `Stats().Records` is unchanged.
   - `TestWrongSizes` (Review Focus 2): a 15-byte key → `index.ErrKeySize`; a wrong value length → `index.ErrValueSize`; `Records` unchanged.
 - [ ] **Step 2: Run.** Expected: FAIL.
-- [ ] **Step 3: Implement** the default algorithm from SPEC §5.0 A6: descend recording a path stack `[]pathEntry{id, index}`,
-  insert into the leaf, and split upward while a node overflows. A new root makes the tree one level taller.
+- [ ] **Step 3: Implement** `splitChild(parent, i)`, `insertNonFull(node, k, v)` and `Put`, following slides 22–28. The recursion
+  becomes a loop: the current node is pinned, its child is fetched, it is split if full, and the parent is unpinned.
 - [ ] **Step 4: Run** `go test ./btree/`. Expected: PASS.
-- [ ] **Step 5: Commit** `"btree: insert with split on overflow (REQ-BT-02,05,06)"`
+- [ ] **Step 5: Commit** `"btree: one-pass insert with split-child (REQ-BT-02,05,06)"`
 
 ### Task 12 [CLAUDE]: Differential test harness
 
@@ -374,25 +396,41 @@ the height bounds (A3), and split on overflow (A6).
 
 ## Night 3: delete, scan, durability
 
-Theory refresh: underflow, borrow vs merge, predecessor replacement (A7), in-order scan with a stack (A8).
+Theory refresh: why the lecture keeps ≥ t keys on the way down (slide 34), the delete cases 1, 2a–c and 3a–b (slides 35–43), in-order scan with a stack (A8).
 
-### Task 13 [AUTHOR]: `Delete` with FixUnderflow
+### Task 13 [AUTHOR]: `Delete`, the lecture's one-pass delete (B-TREE-DELETE)
 
 **Files:** Create `btree/delete.go`, `delete_test.go`.
 
 **Interfaces:**
-- Produces: `(*Tree) Delete(key []byte) (bool, error)`; `Stats().Merges`/`Borrows`; freed pages go to `pool.FreePage`;
-  the height shrinks when the root empties (SPEC §5.0 A7).
+- Produces: `(*Tree) Delete(key []byte) (bool, error)`; `Stats().Merges` and `Borrows` are counted; a merged-away node's page goes to
+  `pool.FreePage`; when the root ends up with 0 keys and one child, that child becomes the root and the height drops by 1.
+- The algorithm is lecture slides 34–43. Every recursive call lands on a node with ≥ t keys (except the root):
+  - **case 1:** the key is in a leaf, so remove it;
+  - **case 2a:** the key is in an internal node and the child before it has ≥ t keys, so the **predecessor** replaces it, then delete the predecessor;
+  - **case 2b:** otherwise, if the child after it has ≥ t keys, use the **successor**;
+  - **case 2c:** both children have t − 1 keys, so merge child + key + child, free the right page, and recurse into the merged node;
+  - **case 3a:** the child to descend into has t − 1 keys but a sibling has ≥ t, so borrow through the parent;
+  - **case 3b:** the child and its siblings all have t − 1 keys, so merge with a sibling.
 
-- [ ] **Step 1: Write the tests** (T-BT-03a..e, with `MaxKeys: 3`), one per case, each asserting the shape after the delete and `Check() == nil`:
-  delete from a leaf; delete from an internal node (predecessor replaces it); borrow from a sibling; merge two nodes (a page returns to the free
-  list: `pager.FreeList()` count + 1); root shrink (the height drops by 1). Also `TestDeleteMissing` (Review Focus 5: `found == false`, tree unchanged),
-  `TestTinyPool` (Review Focus 3: `PoolFrames: 8`, 20,000 mixed insert/delete ops, no error), and a differential run (Task 12):
-  1M ops, mix Put 50 / Get 30 / Delete 20.
+- [ ] **Step 1: Write the tests:**
+  - `TestDeleteLectureExample` (T-BT-03a..e, lecture slides 45–49, `MaxKeys: 5` so t = 3): start from the final tree of
+    `TestInsertLectureExample` (`buildTree` it), then delete and assert `levels` and `Check() == nil` after each step:
+    - `F` (case 1) → `{{"P"}, {"C G M", "T X"}, {"A B", "D E", "J K L", "N O", "Q R S", "U V", "Y Z"}}`
+    - `M` (case 2a) → `{{"P"}, {"C G L", "T X"}, {"A B", "D E", "J K", "N O", "Q R S", "U V", "Y Z"}}`
+    - `G` (case 2c) → `{{"P"}, {"C L", "T X"}, {"A B", "D E J K", "N O", "Q R S", "U V", "Y Z"}}`, and the free-list count goes up by 1
+    - `D` (case 3b, the root shrinks) → `{{"C L P T X"}, {"A B", "E J K", "N O", "Q R S", "U V", "Y Z"}}`, with `Height` down to 2
+    - `B` (case 3a) → `{{"E L P T X"}, {"A C", "J K", "N O", "Q R S", "U V", "Y Z"}}`
+  - `TestDeleteSuccessorCase2b`: on `{{"C L"}, {"A B", "D E F", "M N"}}` with t = 3, deleting `C` (the left child has t − 1 keys, the right
+    has t) puts the successor `D` in its place: `{{"D L"}, {"A B", "E F", "M N"}}`.
+  - `TestDeleteMissing` (Review Focus 5): `found == false` and `levels` are unchanged.
+  - `TestTinyPool` (Review Focus 3): `PoolFrames: 8`, 20,000 mixed insert/delete ops, no error, `Check() == nil`.
+  - A differential run (Task 12): 1M ops, mix Put 50 / Get 30 / Delete 20.
 - [ ] **Step 2: Run.** Expected: FAIL.
-- [ ] **Step 3: Implement** the default algorithm from SPEC §5.0 A7 (delete, then fix the underflow upward along the path stack).
+- [ ] **Step 3: Implement** `deleteFrom(node, k)` plus the helpers `borrowFromLeft`, `borrowFromRight` and `merge(parent, i)`.
+  The root-shrink check runs after every merge at the root.
 - [ ] **Step 4: Run** `go test ./btree/ ./tests/`. Expected: PASS.
-- [ ] **Step 5: Commit** `"btree: delete with borrow/merge (REQ-BT-03)"`
+- [ ] **Step 5: Commit** `"btree: one-pass delete, cases 1/2a-c/3a-b (REQ-BT-03)"`
 
 ### Task 14 [AUTHOR]: `Scan`
 
@@ -443,7 +481,7 @@ Theory refresh: underflow, borrow vs merge, predecessor replacement (A7), in-ord
 
 ## Night 4: RQ2 variants
 
-Theory refresh: why 90/10 helps sequential keys (A9), one-pass vs two-pass insert and delete, why lazy delete breaks the A3 bound.
+Theory refresh: why 90/10 helps sequential keys (A9), the lecture's one-pass algorithms vs the bottom-up ones (and why many databases split bottom-up), why lazy delete breaks the A3 bound.
 **Every variant task has the same shape:** (1) the variant's REQ test plus a differential run with that option (Task 12), (2) red, (3) implement behind the
 option switch, (4) green with all earlier tests still passing, (5) commit `"btree: <variant> (REQ-BT-xx)"`. They're listed in the design's priority order.
 
@@ -451,16 +489,21 @@ option switch, (4) green with all earlier tests still passing, (5) commit `"btre
 Test (T-BT-11): 1,000,000 ascending inserts give `FillFactor ≥ 0.85`, and `Check()` (relaxed) is clean. The rule: when the new key is greater than every key of the rightmost node
 at that level, the left node keeps `⌈0.9 · 2t⌉` entries, capped at 2t − 1; otherwise the split is 50/50.
 
-### Task 18 [AUTHOR]: `SplitTiming = SplitPreemptive` (REQ-BT-10)
-Test (T-BT-10): with `MaxKeys: 3`, the insert sequence from SPEC §5.0 A6 gives exactly the page-numbered shapes shown there (p1, p2, p3, p4).
-Each insert fetches each level at most once (`Fetches` delta ≤ Height + splits·2).
+### Task 18 [AUTHOR]: `SplitTiming = SplitOnOverflow`, bottom-up insert (REQ-BT-10)
+The algorithm (SPEC §5.0 A6): descend while recording a path stack `[]pathEntry{id, index}`, insert into the leaf, and split upward while a node
+has more than 2t − 1 keys. **Decided here:** the 2t entries of an overflowing node are gathered in a **scratch slice of cells** in memory, not in the page,
+because when K is odd (e.g. K = 129 at 16 KB), 2t entries don't fit in one page. Which side gets the extra key is the author's choice; record it in a comment.
+Test (T-BT-10): with `MaxKeys: 3`, insert 10…60 and assert the shapes for the author's choice. On the same 100,000-key random sequence,
+`Splits(SplitOnOverflow) ≤ Splits(SplitPreemptive)`, because the bottom-up version never splits a node that didn't need it.
 
-### Task 19 [AUTHOR]: `Delete = Lazy` (REQ-BT-14)
+### Task 19 [AUTHOR]: `Delete = DeleteLazy` (REQ-BT-14)
 Test (T-BT-14): after 50% insert / 50% delete, the relaxed `Check()` is clean, all leaves are at the same depth, an empty node is removed from its parent, and its page is freed.
 
-### Task 20 [AUTHOR]: `Delete = DeletePreemptive` (REQ-BT-13)
-Test (T-BT-13): with `MaxKeys: 3`, every node visited during the descent has ≥ t keys before stepping into it (assert through a test hook counting
-the borrows and merges done on the way down). Single pass: `Fetches` delta ≤ Height + 2·Height.
+### Task 20 [AUTHOR]: `Delete = DeleteFixUnderflow`, bottom-up delete (REQ-BT-13)
+The algorithm (SPEC §5.0 A7): find the key, replace it with its predecessor if it's in an internal node, remove it from the leaf, then walk back up the path stack
+fixing underflow (fewer than t − 1 keys) by borrowing from a sibling or merging; the root shrinks when it empties.
+Test (T-BT-13): the SPEC §5.0 A7 example with `MaxKeys: 3` (delete 30 → borrow, writes p3, p4, p2; delete 10 → merge, p3 freed) gives exactly those shapes.
+On the same mixed sequence, `Merges + Borrows` for this variant ≤ the lecture default's, because it only fixes nodes that actually underflow.
 
 ### Task 21 [AUTHOR]: Bulk-load (REQ-BT-07)
 Produces `(*Tree) BulkLoad(next func() (k, v []byte, ok bool), fill float64) error`, which requires an empty tree; unsorted input → `ErrNotSorted`.
@@ -478,13 +521,13 @@ valid `TreeOptions` combination at 20,000 ops each (REQ-BT-16).
 Produces `bin/runall -spec experiments/rq1.json -results results/`, which expands the matrix (REQ-ENV-01: a 4 × 7 × 2 × 5 spec yields 280 configs with deterministic names),
 shuffles the run order by the batch seed (REQ-ENV-02), skips run_ids already in `runs.csv` (REQ-ENV-03), and runs each config as its own `bin/bench` process (REQ-ENV-04).
 Matrices follow design §7. **RQ1:** N ∈ {10⁴, 10⁵, 10⁶, 10⁷} × page ∈ {4096, 8192, 16384} × W1/W2 (insert order) plus W3 × load order, 3 reps;
-value 16/100/500 at N = 10⁶. **RQ2:** W1, W2, W3, W5, W7 × uniform/Zipf × one option changed at a time around the default, N = 10⁶, 3 reps; plus one config run 5× as the noise floor.
+value 16/100/500 and key 8/16/64 at N = 10⁶ (key size tests lecture slide 6). **RQ2:** W1, W2, W3, W5, W7 × uniform/Zipf × one option changed at a time around the default, N = 10⁶, 3 reps; plus one config run 5× as the noise floor.
 Test: expansion count and resume skip. Commit `"runall: matrix expansion, resume"`.
 
 ### Task 25 [CLAUDE]: REPL demo
 **Files:** `cmd/repl/main.go`, `btree/dump.go`.
 Produces `bin/repl -file demo.db [-page-size 4096] [-max-keys 3] [-value-size 16]` with the commands `put k v`, `get k`, `del k`, `scan a b`, `tree`, `stats`, `io`,
-`fill n` (insert n random keys) and `quit`. After each command it prints the I/O delta (fetches, reads, writes). `tree` prints each level with its page ids,
+`fill n` (insert n random keys), `lecture` (load the lecture's slide 30 tree with t = 3) and `quit`. After each command it prints the I/O delta (fetches, reads, writes). `tree` prints each level with its page ids,
 keys (with t = 2) or key count, and fill. Test: a scripted session through stdin gives the expected output. Commit `"repl: interactive demo"`.
 
 ### Task 26 [CLAUDE]: Charts and decision table
@@ -521,5 +564,6 @@ Export to PDF: `pandoc docs/report/bao-cao.md -o docs/report/bao-cao.pdf` (or VS
 and the wonder note that answers it. The author self-quizzes and records the weak spots as new wonders.
 
 ### Task 30 [AUTHOR]: Demo rehearsal
-Script: start `bin/repl -max-keys 3`; insert 10, 20, … 60 while showing the splits with page numbers; delete to show a borrow and a merge; then `fill 100000` with
-`-max-keys 0` to show the real height and reads per lookup vs the bound. It must run end to end in under 5 minutes.
+Script: start `bin/repl -max-keys 5` and run `lecture`. Then replay the lecture's examples: insert B, Q, L, F (slides 30–33: leaf split, root split),
+and delete F, M, G, D, B (slides 45–49: every delete case, including the root shrink), showing the page numbers and I/O after each step. Finally run `fill 100000`
+with `-max-keys 0` to show the real height and reads per lookup vs the bound. It must run end to end in under 5 minutes.

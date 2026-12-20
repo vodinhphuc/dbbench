@@ -127,8 +127,8 @@ stretch goal. All of these stay in scope.
 **RQ2 variants, in implementation priority order** (all in scope; the order only decides what goes
 first if time runs short):
 1. `SplitRatio = Skewed9010` (REQ-BT-11): tests the 50% / 69% / 90% fill theory directly.
-2. `SplitTiming = Preemptive` (REQ-BT-10): the textbook one-pass insert vs split-on-overflow.
-3. `Delete = Lazy` (REQ-BT-14) and `Delete = Preemptive` (REQ-BT-13), vs the default FixUnderflow.
+2. `SplitTiming = OnOverflow` (REQ-BT-10): bottom-up insert vs the lecture's one-pass default.
+3. `Delete = Lazy` (REQ-BT-14) and `Delete = FixUnderflow` (REQ-BT-13), vs the lecture's one-pass default.
 4. Bulk-load (REQ-BT-07) as the "load method" axis.
 5. `Overflow = RedistributeFirst` (REQ-BT-12).
 6. `NodeSearch = Linear` (REQ-BT-15).
@@ -138,6 +138,25 @@ Items 5–6 are the spec's own first cuts for RQ2 (SPEC §10).
 **Deferred (Claude's call; they don't serve RQ1/RQ2 on this machine):** fuzzing (REQ-TH-03),
 the time-series file (REQ-BENCH-02), env preflight / env.json / A/A (REQ-ENV-05..10), O_DIRECT, and
 the inspector (§5.11). Correctness comes from the differential test and the checker.
+
+### 5.1 Alignment with the course lecture (decided 2026-12-20)
+
+The course's Lecture 6 (`docs/refers/Lecture 6 -B-Tree.pptx`) follows Cormen et al. (CLRS), ch. 18. The structure already matched:
+a node is one disk page, the branching factor comes from the page size and key size (slide 6), the fields are `n[x]`, `leaf[x]`, keys and children,
+the invariants are t − 1 … 2t − 1 keys with all leaves at the same depth, and cost is counted in DISK-READ/DISK-WRITE. Four changes make the code match the lecture:
+
+1. **The default insert is the lecture's one-pass algorithm** (`B-TREE-INSERT`, `SPLIT-CHILD`, `INSERT-NONFULL`, slides 20–28), which splits
+   full nodes on the way down. The spec's bottom-up "split on overflow" becomes the RQ2 variant. A split always works on exactly 2t − 1
+   keys, so it fits in a page.
+2. **The default delete is the lecture's one-pass `B-TREE-DELETE`** (cases 1, 2a/b/c, 3a/b, slides 34–43), which keeps ≥ t keys on the way down
+   and uses the successor in case 2b. The spec's bottom-up "fix underflow" becomes the RQ2 variant.
+3. **A new tree is an empty root leaf** (`B-TREE-CREATE`, slide 19), not `root = 0`.
+4. **Height:** the code reports levels L (a cold lookup reads L pages). The report states the lecture's theorem h ≤ log_t((n+1)/2) in
+   edges, with h = L − 1 written once.
+
+The lecture's worked examples (t = 3: insert B, Q, L, F on slides 30–33; delete F, M, G, D, B on slides 45–49) are the main tree-shape
+tests and the REPL demo script. One difference remains, by design: the lecture allows duplicate keys (`key₁ ≤ key₂`), while this
+key-value store keeps keys unique and overwrites the value (REQ-BT-02). The report says so.
 
 ## 6. Rules that keep the roadmap open (B+tree, hash, LSM, RQ6)
 
@@ -157,7 +176,10 @@ and a 95% CI.
 **RQ1 (behaviour vs theory), which is exactly the teacher's "several data sizes, repeated runs,
 compared with theory":**
 - N sweep: 10⁴, 10⁵, 10⁶, 10⁷ (10⁷ only if a run finishes within about 10 minutes on this machine).
-- × page size (4 / 8 / 16 KB) × insert order (sequential, random). Value size 16 / 100 / 500 B at N = 10⁶ only.
+- × page size (4 / 8 / 16 KB) × insert order (sequential, random). Value size 16 / 100 / 500 B and **key size 8 / 16 / 64 B** at
+  N = 10⁶ only. Key size directly tests lecture slide 6 ("the branching factor depends on the ratio of key size to page size"):
+  at 4 KB pages with 100 B values, K = 37 / 32 / 23.
+- Height is reported both as levels L (measured) and as the lecture's h = L − 1 (for the theorem).
 - Measured: height L, page reads per cold lookup, fill factor, splits per insert.
 - Compared with: the L bounds (§5.0 A3), reads/lookup ≤ L, fill ≈ 50% sequential / 69% random
   (§5.0 A9), splits/insert < 1/(t − 1).
@@ -183,8 +205,8 @@ delete, the RQ2 variants · 5 reading results against theory, plus the question 
 | Night | Author's goal | Claude's parallel work | Done when |
 |---|---|---|---|
 | 1 | Pager + page codec | Workload generator (REQ-WL-01..04) | Pager tests green (open checks, read/write round trip, Alloc never 0 / never repeats, out-of-range, counters, free list across reopen). Slotted-page insert/search/delete in one page, meta round trip |
-| 2 | Buffer pool + B-tree search + insert (split on overflow, 50/50) | Differential-test harness against `map` (REQ-TH-01, 05) | Pool tests green (hit/miss, eviction, dirty write-back, pins). 100k random inserts: every key found, `Check()` clean, L within the A3 bounds |
-| 3 | Delete (FixUnderflow), scan, reopen | `cmd/bench` + CSV (REQ-BENCH-01, 03..07) | 1M mixed ops differential test clean; T-BT-03a..e tree-shape tests on small trees |
+| 2 | Buffer pool + B-tree search + insert (lecture one-pass, split-child) | Differential-test harness against `map` (REQ-TH-01, 05) | Pool tests green (hit/miss, eviction, dirty write-back, pins). 100k random inserts: every key found, `Check()` clean, L within the A3 bounds |
+| 3 | Delete (lecture one-pass, cases 1/2a–c/3a–b), scan, reopen | `cmd/bench` + CSV (REQ-BENCH-01, 03..07) | 1M mixed ops differential test clean; T-BT-03a..e tree-shape tests on small trees |
 | 4 | RQ2 variants (priority order, section 5) | `cmd/runall`, REPL, chart scripts | Every implemented variant passes the differential test; one full RQ1 run produces correct CSV rows |
 | 5 | Run experiments, write report, rehearse demo | Report skeleton filled with charts; question bank | Report sections I–IV drafted with real numbers; REPL demo rehearsed |
 
@@ -221,6 +243,10 @@ pandoc or VS Code's Markdown PDF; either works).
 merge, but the pager only accepts 4096/8192/16384. Claude's call: keep the pager strict, and add a
 test-only capacity override (e.g. `TreeOptions.MaxKeysForTest`) so tree tests can run with t = 2 or 3
 (as T-BT-03 needs). Per SPEC §0.2 rule 6, update the spec when the B-tree work starts.
+
+**Spec defaults changed** (§5.1 of this design): `TreeOptions.SplitTiming` now defaults to `Preemptive` and `Delete` to `Preemptive`.
+REQ-BT-10 and REQ-BT-13 now describe the bottom-up variants, and REQ-TH-02 uses `TreeOptions.MaxKeys` instead of 512-byte pages.
+These are applied to `research/SPEC.md` in a separate commit.
 
 ## 11. Left to the builder
 
