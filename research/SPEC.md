@@ -329,7 +329,7 @@ end;
 
 (Mã giả bỏ qua trường hợp khóa đã tồn tại; spec quy định ghi đè value tại chỗ, `REQ-BT-02`.)
 
-**Phương án mặc định của spec, “split khi tràn” (`REQ-BT-10` là phương án ở trên):**
+**Phương án mặc định là thủ tục chủ động ở trên, đúng như bài giảng (Lecture 6, CLRS chương 18). Phương án thay thế “split khi tràn” (`REQ-BT-10`):**
 1. Đi từ gốc xuống lá, ghi lại đường đi (stack các `PageID` và vị trí con).
 2. Chèn vào lá. Nếu lá có 2t − 1 khóa trở xuống thì xong.
 3. Nếu lá tràn (2t khóa), tách thành hai node, đẩy khóa giữa lên cha lấy từ stack.
@@ -364,7 +364,7 @@ Chèn 50                   Chèn 60: đi qua p2; con p3 đầy → tách p3 → 
 
 #### A7. Xóa (Delete)
 
-**Phương án mặc định của spec, “xóa rồi sửa thiếu hụt”** (`FixUnderflow`):
+**Phương án thay thế “xóa rồi sửa thiếu hụt”** (`FixUnderflow`, `REQ-BT-13`; phương án mặc định là phương án chủ động của giáo trình ở cuối mục này):
 1. Tìm khóa. Nếu khóa nằm ở **node trong**, thay nó bằng **khóa đứng trước** (khóa lớn nhất của cây con bên trái, luôn nằm ở lá) rồi xóa khóa đó ở lá. Việc xóa vì vậy luôn bắt đầu ở lá.
 2. Xóa khóa khỏi lá. Nếu lá còn ≥ t − 1 khóa thì xong.
 3. **Thiếu hụt (underflow)**, lá còn t − 2 khóa:
@@ -427,7 +427,7 @@ Xóa 10: p1 rỗng; anh p3 chỉ có 1 khóa = t − 1 → GỘP p1 + 20 + p3 th
  p1 [20 40]  p4 [60]
 ```
 
-**Phương án chủ động của giáo trình** (`REQ-BT-13`): khi đi xuống, trước khi bước vào một con chỉ có t − 1 khóa thì mượn hoặc gộp trước, để node nào cũng có ít nhất t khóa lúc bị xóa, chỉ đi một lượt. **Xóa lười** (`REQ-BT-14`): không mượn, không gộp, chỉ gỡ node khi nó rỗng; nhanh hơn nhưng node ngày càng vơi và cận chiều cao ở A3 không còn đúng.
+**Phương án chủ động của giáo trình** (mặc định, `B-TREE-DELETE` với các trường hợp 1, 2a/b/c, 3a/b; trường hợp 2b dùng khóa đứng sau): khi đi xuống, trước khi bước vào một con chỉ có t − 1 khóa thì mượn hoặc gộp trước, để node nào cũng có ít nhất t khóa lúc bị xóa, chỉ đi một lượt. **Xóa lười** (`REQ-BT-14`): không mượn, không gộp, chỉ gỡ node khi nó rỗng; nhanh hơn nhưng node ngày càng vơi và cận chiều cao ở A3 không còn đúng.
 
 #### A8. Duyệt khoảng (Scan) và B+tree
 
@@ -835,10 +835,10 @@ var (
 
 ```go
 type TreeOptions struct {
-    SplitTiming SplitTiming   // OnOverflow (mặc định) | Preemptive
+    SplitTiming SplitTiming   // Preemptive (mặc định, theo bài giảng) | OnOverflow
     SplitRatio  SplitRatio    // Even5050 (mặc định) | Skewed9010
     Overflow    Overflow      // SplitNow (mặc định) | RedistributeFirst
-    Delete      DeletePolicy  // FixUnderflow (mặc định) | Preemptive | Lazy
+    Delete      DeletePolicy  // Preemptive (mặc định, theo bài giảng) | FixUnderflow | Lazy
     NodeSearch  NodeSearch    // Binary (mặc định) | Linear
 }
 ```
@@ -852,10 +852,10 @@ type TreeOptions struct {
 | REQ-BT-05 | Số mức L thỏa ⌈log_{2t}(n + 1)⌉ ≤ L ≤ ⌊log_t((n + 1)/2)⌋ + 1 (mục A3) với mọi phương án trừ `Lazy` | Property test trên chuỗi insert ngẫu nhiên | T-BT-05 |
 | REQ-BT-06 | Thống kê `Splits`, `Merges`, `Borrows`, `Redistributions` đếm đúng | Kịch bản định trước cho số đếm biết trước | T-BT-06 |
 | REQ-BT-07 | Bulk-load từ một iterator đã sắp xếp, dựng cây từ dưới lên với fill mục tiêu (mặc định 90%); node cuối mỗi mức được cân bằng với node bên cạnh để giữ bất biến 2 | Bulk-load 1 triệu khóa: `Check()` sạch, fill trong khoảng mục tiêu ± 2%; iterator không sắp xếp thì trả lỗi | T-BT-07 |
-| REQ-BT-10 | `SplitTiming = Preemptive`: khi đi xuống để insert, tách mọi node đầy (2t − 1 khóa) trước khi bước vào | Chỉ một lượt từ gốc xuống; bất biến giữ nguyên | T-BT-10 |
+| REQ-BT-10 | `SplitTiming = OnOverflow`: chèn vào lá rồi tách ngược lên theo stack đường đi khi node vượt 2t − 1 khóa (mặc định `Preemptive` là thủ tục một lượt của bài giảng, tách mọi node đầy trước khi bước vào) | Bất biến giữ nguyên; trên cùng chuỗi insert, số split ≤ phương án `Preemptive` | T-BT-10 |
 | REQ-BT-11 | `SplitRatio = Skewed9010`: khi khóa mới lớn hơn mọi khóa của node ngoài cùng bên phải ở mức đó, tách sao cho node trái giữ khoảng 90% số khóa. **Nới lỏng bất biến 2** cho node ngoài cùng bên phải mỗi mức (có thể ít hơn t − 1 khóa); các node khác giữ nguyên bất biến (xem `OQ-01`) | Insert tuần tự 1 triệu khóa cho fill ≥ 85%; `Check()` với cờ nới lỏng sạch | T-BT-11 |
 | REQ-BT-12 | `Overflow = RedistributeFirst`: node tràn chuyển khóa qua anh em kề cận nếu anh em chưa đầy (cập nhật khóa phân tách ở cha); chỉ split khi cả hai đầy | Insert ngẫu nhiên cho fill cao hơn phương án mặc định; `Redistributions` > 0 | T-BT-12 |
-| REQ-BT-13 | `Delete = Preemptive`: khi đi xuống để xóa, đảm bảo node con sắp bước vào có ít nhất t khóa (mượn hoặc gộp trước) | Một lượt từ gốc xuống; bất biến giữ nguyên | T-BT-13 |
+| REQ-BT-13 | `Delete = FixUnderflow`: xóa ở lá rồi sửa thiếu hụt ngược lên (mượn hoặc gộp) theo stack đường đi (mặc định `Preemptive` là `B-TREE-DELETE` một lượt của bài giảng, bảo đảm node con sắp bước vào có ít nhất t khóa) | Bất biến giữ nguyên; ví dụ mục 5.0 A7 cho đúng hình dạng cây | T-BT-13 |
 | REQ-BT-14 | `Delete = Lazy`: xóa khóa, không mượn, không gộp; node rỗng (trừ gốc) bị gỡ khỏi cha và trả page về free list. **Nới lỏng bất biến 2** thành “mọi node trừ gốc có ≥ 1 khóa” | Sau 50% insert / 50% delete, `Check()` với cờ nới lỏng sạch; mọi lá vẫn cùng độ sâu | T-BT-14 |
 | REQ-BT-15 | `NodeSearch = Linear`: tìm tuyến tính trong node; kết quả giống hệt `Binary` | Differential giữa hai phương án trên cùng chuỗi thao tác | T-BT-15 |
 | REQ-BT-16 | Mọi tổ hợp `TreeOptions` hợp lệ qua differential test và fuzz | Ma trận test chạy đủ tổ hợp | T-TH-05 |
@@ -937,7 +937,7 @@ type LSMOptions struct {
 | ID | Yêu cầu | Tiêu chí chấp nhận | Test |
 |---|---|---|---|
 | REQ-TH-01 | Differential test: sinh chuỗi Put/Get/Delete/Scan ngẫu nhiên theo seed, áp lên index và model (`map` + danh sách khóa sắp xếp), so từng kết quả | Chạy cho mọi engine và mọi tổ hợp Options; 1 triệu thao tác mỗi cấu hình trước khi đóng băng | T-TH-01 |
-| REQ-TH-02 | Chạy với page 512 B và buffer pool 8 frame để ép split, merge, evict, compaction xảy ra thường xuyên | Thống kê cho thấy `Splits`, `Merges`, `Evictions`, `Compactions` > 0 | T-TH-03 |
+| REQ-TH-02 | Chạy với `TreeOptions.MaxKeys` = 3 hoặc 5 (t = 2 hoặc 3; page size vẫn ∈ {4096, 8192, 16384}) và buffer pool 8 frame để ép split, merge, evict, compaction xảy ra thường xuyên | Thống kê cho thấy `Splits`, `Merges`, `Evictions`, `Compactions` > 0 | T-TH-03 |
 | REQ-TH-03 | Fuzz (`go test -fuzz`) giải mã đầu vào thành chuỗi thao tác; sau mỗi thao tác gọi `Check()` và so với model | Corpus lỗi được lưu trong `testdata/fuzz/` và chạy lại như test thường | T-TH-06 |
 | REQ-TH-04 | Test đóng và mở lại file (`REQ-IDX-04`) | | T-TH-04 |
 | REQ-TH-05 | Khi lệch, in seed, số thứ tự thao tác và chuỗi thao tác rút gọn tối thiểu để tái hiện | | T-TH-07 |
