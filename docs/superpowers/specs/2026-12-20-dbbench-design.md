@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Date | 2026-12-20 |
-| Status | Draft for approval |
+| Status | Approved 2026-12-20 |
 | Source of truth for requirements | `research/SPEC.md` (REQ/DEC/NFR IDs below refer to it) |
 | Branch | `plan/btree-core-design` |
 
@@ -53,19 +53,48 @@ the REPL prints, env preflight and A/A testing (§6.3 REQ-ENV-07/09), O_DIRECT (
 
 ## 3. Constraints
 
-- **Time:** about 10 hours, as 5 nights × 2 hours, starting 2026-12-20. Solo, so the 5-person,
-  9-week plan in SPEC §10 does not apply.
-- **Machine:** WSL2 on Ubuntu 26.04, Go 1.27.5, VS Code with the Go extension. DEC-12 (official runs on
-  bare-metal Linux) can't be met. The report states the environment honestly, and the main
-  evidence is page I/O counts, which don't depend on the machine (DEC-10).
-- **Page cache:** dropping it (REQ-ENV-06) needs root. Page counts come from the pager and buffer
-  pool counters, so they're exact either way. Only latency numbers are affected, and they're
-  secondary evidence.
-- **Working model:** the author writes the code, with Claude coaching step by step.
-  **Takeover rule:** if a night ends without reaching its goal, Claude writes the
-  *infrastructure* (benchmark harness, workload generator, CSV output, charts, REPL printing) and
-  explains it. The author keeps writing the *B-tree algorithms and the storage logic*, because
-  those are what the exam will probe.
+- **Time:** about 10 hours, as 5 nights × 2 hours, starting 2026-12-20. **Hard limit: the exam is on
+  2026-12-26**, and the report and program must be ready then. There is no slack after the 5 nights,
+  because the author has 3 other subjects in the same week. Solo, so the 5-person, 9-week plan in
+  SPEC §10 does not apply.
+- **The author has researched the B-tree theory, but the harder parts may have faded.** The goal is to
+  be confident enough to answer the teacher's questions. Each night therefore keeps time for
+  questions about the algorithm being implemented that night (the "wonder" time, recorded in
+  `research/wonders/`). Implementing it is how the author re-learns the theory.
+- **Machine:** WSL2 (WSL 3.0.5, kernel 6.18) on Ubuntu 26.04, Go 1.27.5, VS Code with the Go extension.
+  Data lives on the Linux ext4 disk (never under `/mnt/c`).
+- **The test environment is not a variable of the study (the author's decision).** Real projects
+  run on many storage stacks: cloud VMs with network block storage, virtual disks, local NVMe,
+  containers. WSL2 is one of them: a VM whose ext4 disk is a `.vhdx` file on Windows NTFS, with two
+  cache layers (Linux page cache + Windows file cache), a CPU shared with Windows, and no CPU
+  governor control. This is close to what a cloud VM looks like. So the study does not try to
+  remove the environment. Instead it:
+  - makes **machine-independent metrics the main evidence**: page reads/writes per op, height,
+    fill, splits/merges and hit rate are counted in our own code and are identical on any
+    stack (DEC-10, NFR-01);
+  - treats **latency and throughput as environment-specific**: reported as secondary, always
+    labelled with the environment, never used alone to pick a winner;
+  - **measures the noise instead of guessing it**: 3 reps per config in random run order
+    (REQ-ENV-02), median + 95% CI, plus one config run 5× back to back as the noise floor; a
+    latency gap smaller than the floor is reported as "no difference";
+  - keeps runs clean where it's cheap: heavy Windows apps closed, laptop on AC power, Windows
+    "Best performance" power mode.
+- **Page cache:** the Linux cache can be dropped only with root (REQ-ENV-06; sudo currently needs a
+  password, and an optional sudoers rule for `tee /proc/sys/vm/drop_caches` would allow it). The
+  Windows cache below it can't be dropped from Linux at all, so "cold" latency is optimistic. Page
+  counts are exact either way.
+- **Working model (approved split):** from night 1 the work is split by what the exam will probe.
+  - **The author writes:** pager, slotted page + meta page, buffer pool, all B-tree algorithms
+    (search, insert/split, delete/borrow/merge, scan), the RQ2 variants, and the B-tree checker.
+  - **Claude writes from the start, and explains:** workload generator, `cmd/bench`, `cmd/runall`,
+    CSV output, the differential-test harness, REPL commands and tree printing, charts, and the report
+    skeleton.
+  - **Backstop:** if the author's part slips, Claude takes over the lowest-priority RQ2 variants
+    (RedistributeFirst, Linear search) and walks the author through them.
+- **Nightly rhythm (approved):** ~15 min theory refresh on that night's algorithm → ~90 min
+  implementation (quick answers inline, deeper questions parked) → ~15 min wonders, where the parked
+  questions are answered and written to `research/wonders/<topic>.md`. Night 5 adds an exam
+  **question bank**: likely teacher questions, each linked to the code and wonder note that answers it.
 
 ## 4. Approaches considered
 
@@ -147,16 +176,20 @@ compared with theory":**
 
 ## 8. Night-by-night plan
 
-| Night | Goal | Done when |
-|---|---|---|
-| 1 | Pager + page codec | Pager tests green (open checks, read/write round trip, Alloc never 0 / never repeats, out-of-range, counters, free list across reopen). Slotted-page insert/search/delete in one page, meta round trip |
-| 2 | Buffer pool + B-tree search + insert (split on overflow, 50/50) | Pool tests green (hit/miss, eviction, dirty write-back, pins). 100k random inserts: every key found, `Check()` clean, L within the A3 bounds |
-| 3 | Delete (FixUnderflow), scan, differential test, reopen | 1M mixed ops differential test clean; T-BT-03a..e tree-shape tests on small trees |
-| 4 | RQ2 variants (priority order, section 5) + workload generator + `cmd/bench` + `runall` | Every implemented variant passes the differential test; one full RQ1 run produces correct CSV rows |
-| 5 | Run experiments, REPL, charts, report | Report sections I–IV drafted with real numbers; REPL demo rehearsed |
+Theory for each night: 1 fixed-size pages, slotted layout, meta page · 2 caching, pinning, search
+cost O(log_t n) · 3 height bounds (A3), split, fill factor (A9) · 4 borrow vs merge, underflow, lazy
+delete, the RQ2 variants · 5 reading results against theory, plus the question bank.
 
-Realistically, nights 4–5 will trigger the takeover rule for the harness, runner, charts and REPL
-printing. If B-tree work slips, RQ2 items 5–6 are dropped first, then 4, as SPEC §10 orders them.
+| Night | Author's goal | Claude's parallel work | Done when |
+|---|---|---|---|
+| 1 | Pager + page codec | Workload generator (REQ-WL-01..04) | Pager tests green (open checks, read/write round trip, Alloc never 0 / never repeats, out-of-range, counters, free list across reopen). Slotted-page insert/search/delete in one page, meta round trip |
+| 2 | Buffer pool + B-tree search + insert (split on overflow, 50/50) | Differential-test harness against `map` (REQ-TH-01, 05) | Pool tests green (hit/miss, eviction, dirty write-back, pins). 100k random inserts: every key found, `Check()` clean, L within the A3 bounds |
+| 3 | Delete (FixUnderflow), scan, reopen | `cmd/bench` + CSV (REQ-BENCH-01, 03..07) | 1M mixed ops differential test clean; T-BT-03a..e tree-shape tests on small trees |
+| 4 | RQ2 variants (priority order, section 5) | `cmd/runall`, REPL, chart scripts | Every implemented variant passes the differential test; one full RQ1 run produces correct CSV rows |
+| 5 | Run experiments, write report, rehearse demo | Report skeleton filled with charts; question bank | Report sections I–IV drafted with real numbers; REPL demo rehearsed |
+
+If B-tree work slips, Claude takes over RQ2 items 6 then 5 (backstop above); if it slips further,
+item 4 is dropped, as SPEC §10 orders the cuts.
 
 ## 9. Report outline (teacher's template)
 
@@ -165,13 +198,19 @@ pandoc or VS Code's Markdown PDF; either works).
 
 - **I. Bài toán:** the problem framing from section 1; input (index setup + workload) and output
   (measured costs, compared with theory and between setups); assumptions (DEC-02 fixed sizes,
-  DEC-05 single writer, DEC-07 no crash recovery); constraints (section 3); a worked example (the
+  DEC-05 single writer, DEC-07 no crash recovery); **constraints and conditions ("Ràng buộc và
+  điều kiện")**: data limits (N up to 10⁷, key 16 B, value 16–500 B, about 1–2 GB of index file),
+  time (each run within minutes; the whole matrix within the night-5 budget), memory (buffer pool
+  sized as a fraction of the data, 5% by default, so the index never fits in RAM by accident), and
+  real-world conditions: the storage stack varies between deployments (cloud VM, virtual disk,
+  NVMe), so the environment is out of scope as a variable, page I/O is the portable evidence, and
+  WSL2 is presented as one realistic VM-style stack (section 3); a worked example (the
   t = 2 insert/delete sequences in SPEC §5.0 A6–A7, with page numbers and I/O).
 - **II. Giải pháp:** B-tree theory (§5.0 A1–A3, A9); disk layout (pager, slotted page, meta,
   buffer pool); the algorithms (search, insert/split, delete/borrow/merge) and their variants.
 - **III. Chương trình và đánh giá:** program structure (layer diagram, SPEC §4.1); RQ1 results vs
   theory; RQ2 results; the decision table (workload properties → best setup); threats to validity
-  (WSL, page cache, N range).
+  (two cache layers, shared CPU, noise floor, N range) and why the page-count conclusions still hold.
 - **IV. Tính sáng tạo:** disk-based implementation measured by real page I/O rather than only analysed;
   RQ2 variants as real database knobs (90/10 split ≈ what InnoDB/PostgreSQL do for sequential
   keys); the extensible benchmark design and the roadmap to RQ3–RQ6.
