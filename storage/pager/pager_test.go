@@ -1,6 +1,7 @@
 package pager
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"os"
@@ -102,5 +103,136 @@ func TestOpenKeepsExistingPages(t *testing.T) {
 
 	if stat.Size() != fileSize {
 		t.Errorf("file of %d bytes, page size %d: want stat.Size() = %d, got %d", fileSize, pageSize, fileSize, stat.Size())
+	}
+}
+
+// TestWriteReadRoundTrip (T-PAGER-01) checks that a page written, then read
+// back after Close and reopen, has identical bytes, and that a buffer of the
+// wrong size is rejected with ErrBufferSize.
+func TestWriteReadRoundTrip(t *testing.T) {
+	const pageSize = 4096
+	path := filepath.Join(t.TempDir(), "temp.db")
+	p, err := Open(path, Options{PageSize: pageSize})
+	if err != nil {
+		t.Fatalf("open: want error = nil, got %v", err)
+	}
+
+	// A new file holds only the meta page.
+	if p.NumPages() != 1 {
+		p.Close()
+		t.Fatalf("new file: want NumPages = 1, got %d", p.NumPages())
+	}
+
+	// A pattern that is not all zeros and not periodic at small offsets,
+	// so an off-by-one offset or a skipped write cannot still compare equal.
+	buf := make([]byte, pageSize)
+	for i := range buf {
+		buf[i] = byte(i * 7)
+	}
+	if err := p.WritePage(0, buf); err != nil {
+		p.Close()
+		t.Fatalf("WritePage(0): %v", err)
+	}
+	if err := p.Close(); err != nil {
+		t.Fatalf("Close: %v", err)
+	}
+
+	// Reopen: the bytes must come from the file, not from memory.
+	p2, err := Open(path, Options{PageSize: pageSize})
+	if err != nil {
+		t.Fatalf("reopen: %v", err)
+	}
+	defer p2.Close()
+
+	got := make([]byte, pageSize)
+	if err := p2.ReadPage(0, got); err != nil {
+		t.Fatalf("ReadPage(0): %v", err)
+	}
+	if !bytes.Equal(got, buf) {
+		t.Errorf("round trip: bytes differ (first byte want %d, got %d)", buf[1], got[1])
+	}
+
+	// Wrong buffer sizes are rejected, both for reads and writes.
+	if err := p2.ReadPage(0, make([]byte, pageSize-1)); !errors.Is(err, ErrBufferSize) {
+		t.Errorf("ReadPage with %d-byte buffer: want ErrBufferSize, got %v", pageSize-1, err)
+	}
+	if err := p2.WritePage(0, make([]byte, pageSize+1)); !errors.Is(err, ErrBufferSize) {
+		t.Errorf("WritePage with %d-byte buffer: want ErrBufferSize, got %v", pageSize+1, err)
+	}
+}
+
+// TestOutOfRange (T-PAGER-07) checks that reading or writing a page id at or
+// past NumPages returns ErrPageOutOfRange instead of growing the file.
+func TestOutOfRange(t *testing.T) {
+	const pageSize = 4096
+	path := filepath.Join(t.TempDir(), "test.db")
+	p, err := Open(path, Options{PageSize: pageSize})
+	if err != nil {
+		t.Fatalf("open: %v", err)
+	}
+	defer p.Close()
+
+	buf := make([]byte, pageSize)
+	n := PageID(p.NumPages()) // first id that does NOT exist
+
+	if err := p.ReadPage(n, buf); !errors.Is(err, ErrPageOutOfRange) {
+		t.Errorf("ReadPage(%d) with NumPages=%d: want ErrPageOutOfRange, got %v", n, n, err)
+	}
+	if err := p.WritePage(n+5, buf); !errors.Is(err, ErrPageOutOfRange) {
+		t.Errorf("WritePage(%d) with NumPages=%d: want ErrPageOutOfRange, got %v", n+5, n, err)
+	}
+
+	// The failed write must not have grown the file.
+	if got := p.FileBytes(); got != pageSize {
+		t.Errorf("after rejected write: want FileBytes = %d, got %d", pageSize, got)
+	}
+}
+
+// TestIOCounters (T-PAGER-06) checks that IOStats counts exactly one read per
+// ReadPage, one write per WritePage and one sync per Sync, with byte totals
+// of PageSize each, and that failed calls are not counted.
+func TestIOCounters(t *testing.T) {
+	const pageSize = 4096
+	path := filepath.Join(t.TempDir(), "test.db")
+	p, err := Open(path, Options{PageSize: pageSize})
+	if err != nil {
+		t.Fatalf("open: %v", err)
+	}
+	defer p.Close()
+
+	// Open itself must not count: the counters measure the workload only.
+	if s := p.IOStats(); s != (IOStats{}) {
+		t.Fatalf("after Open: want zero IOStats, got %+v", s)
+	}
+
+	buf := make([]byte, pageSize)
+	const k, m = 3, 2
+	for i := 0; i < m; i++ {
+		if err := p.WritePage(0, buf); err != nil {
+			t.Fatalf("WritePage: %v", err)
+		}
+	}
+	for i := 0; i < k; i++ {
+		if err := p.ReadPage(0, buf); err != nil {
+			t.Fatalf("ReadPage: %v", err)
+		}
+	}
+	if err := p.Sync(); err != nil {
+		t.Fatalf("Sync: %v", err)
+	}
+
+	// Failed calls (out of range, bad buffer) must not be counted.
+	_ = p.ReadPage(99, buf)
+	_ = p.WritePage(0, buf[:10])
+
+	want := IOStats{
+		Reads:        k,
+		Writes:       m,
+		Syncs:        1,
+		BytesRead:    k * pageSize,
+		BytesWritten: m * pageSize,
+	}
+	if got := p.IOStats(); got != want {
+		t.Errorf("IOStats:\n want %+v\n  got %+v", want, got)
 	}
 }
