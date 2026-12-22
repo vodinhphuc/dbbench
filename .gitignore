@@ -38,3 +38,5 @@ bin/
 runs/
 results/
 *:Zone.Identifier
+# Course material (teacher slides): kept locally, not published
+docs/refers/
