@@ -41,10 +41,12 @@ type Options struct {
 // The page size is fixed when the file is opened and never changes.
 // A Pager is not safe for concurrent use.
 type Pager struct {
-	file     *os.File // the open database file (read-write)
-	pageSize int      // bytes per page: 4096, 8192 or 16384
-	numPages uint64   // pages in the file, always file size / pageSize; ≥ 1 after Open
-	stat     IOStats  // I/O counters since Open; successful calls only
+	file       *os.File // the open database file (read-write)
+	pageSize   int      // bytes per page: 4096, 8192 or 16384
+	numPages   uint64   // pages in the file, always file size / pageSize; ≥ 1 after Open
+	stat       IOStats  // I/O counters since Open; successful calls only
+	freeHeadID PageID   // first page of the free list; 0 = empty
+	freeCount  uint64   // pages in the free list
 }
 
 // Open opens the database file at path, creating it if it does not exist.
