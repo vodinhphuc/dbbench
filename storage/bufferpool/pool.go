@@ -122,6 +122,10 @@ func (bp *Pool) Unpin(f *Frame, dirty bool) {
 	}
 }
 
+// MarkDirty records that the caller changed f's page. It must be called
+// while f is pinned; the page is written back before its frame is reused.
+func (bp *Pool) MarkDirty(f *Frame) { f.dirty = true }
+
 // FreePage drops page id from the pool (discarding any unwritten changes)
 // and returns it to the pager's free list. The page must not be pinned.
 func (bp *Pool) FreePage(id pager.PageID) error {
