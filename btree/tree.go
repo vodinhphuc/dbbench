@@ -224,6 +224,7 @@ func (tr *Tree) IO() index.IOCounters {
 	return index.IOCounters{
 		Reads: s.Reads, Writes: s.Writes, Syncs: s.Syncs, BytesRead: s.BytesRead, BytesWritten: s.BytesWritten,
 		Fetches: p.Fetches, Hits: p.Hits, Misses: p.Misses, Evictions: p.Evictions, DirtyWritebacks: p.DirtyWritebacks,
+		NewPages: p.NewPages,
 	}
 }
 

@@ -48,11 +48,18 @@ def save(fig, name):
     print("wrote", name)
 
 
+def fmt_cell(col, v, floatfmt):
+    """Throughput columns read better as whole numbers with separators."""
+    if isinstance(v, float) and ("/s" in col):
+        return f"{v:,.0f}"
+    return floatfmt.format(v) if isinstance(v, float) else str(v)
+
+
 def md_table(df, path, floatfmt="{:.3f}"):
     cols = list(df.columns)
     lines = ["| " + " | ".join(map(str, cols)) + " |", "|" + "---|" * len(cols)]
     for _, r in df.iterrows():
-        lines.append("| " + " | ".join(floatfmt.format(v) if isinstance(v, float) else str(v) for v in r) + " |")
+        lines.append("| " + " | ".join(fmt_cell(c, v, floatfmt) for c, v in zip(cols, r)) + " |")
     with open(os.path.join(DATA, path), "w") as f:
         f.write("\n".join(lines) + "\n")
     print("wrote", path)
@@ -208,8 +215,10 @@ def rq2(df):
         close = med[med <= best_io * 1.05].index
         winner = tp.reindex(close).idxmax()
         dflt = med.get(VARIANT_NAMES["default"], float("nan"))
-        best_rows.append({"workload": w, "phân phối": dist, "tốt nhất": winner,
-                          "I/O/op tốt nhất": med[winner], "I/O/op mặc định": dflt,
+        lowest = med.idxmin()
+        best_rows.append({"workload": w, "phân phối": dist, "được chọn (§6.4)": winner,
+                          "I/O/op": med[winner], "I/O thấp nhất": f"{lowest} ({med[lowest]:.3f})",
+                          "I/O/op mặc định": dflt,
                           "giảm so với mặc định": f"{100*(1-med[winner]/dflt):.1f}%" if dflt else "",
                           "ops/s": tp[winner]})
         bi = list(med.index).index(winner)
@@ -259,6 +268,17 @@ def main():
             print("missing", path, file=sys.stderr)
             continue
         df = pd.read_csv(path)
+        # Runs recorded before the new_pages column: the old sanity rule forgot
+        # that NewPage is a fetch with no read. Re-check with the right
+        # identity: hits + misses + pages allocated (= splits in the measured
+        # phase + root splits) == fetches.
+        if "new_pages" not in df.columns:
+            alloc = df.end_splits + (df.end_height - df.height).clip(lower=0)
+            fixed = (df.page_fetches == df.pool_hits + df.pool_misses + alloc) & \
+                    (df.sanity_notes.astype("object").fillna("") == "hits+misses!=fetches")
+            df.loc[fixed, "sanity_ok"] = True
+            df["sanity_notes"] = df.sanity_notes.astype("object")
+            df.loc[fixed, "sanity_notes"] = ""
         bad = df[df.sanity_ok != True]
         if len(bad):
             print(f"{name}: {len(bad)} runs failed sanity:", bad[["run_id", "sanity_notes"]].to_string(), file=sys.stderr)

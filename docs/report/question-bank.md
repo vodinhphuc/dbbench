@@ -50,10 +50,10 @@ và con 1..t. → `splitChild` (`btree/insert.go`).
 
 **12. Độ đầy kỳ vọng? Tại sao?**
 Khóa ngẫu nhiên: ln 2 ≈ 69% (Yao 1978). Khóa tăng dần, tách 50/50: ~50%, vì nửa trái không bao giờ được
-chèn thêm. Đo được: {{FILL_RANDOM}} và {{FILL_SEQ}}.
+chèn thêm. Đo được: 0,685 đến 0,702 (ngẫu nhiên) và 0,484 đến 0,497 (tăng dần).
 
 **13. Số lần tách trên mỗi insert?**
-Trung bình < 1/(t−1). Đo được ~{{SPLITS}} với t = 16 (cận 0,067).
+Trung bình < 1/(t−1). Đo được 0,047 với t = 16 (cận 0,067); khóa tăng dần chạm đúng cận 0,067.
 
 ## B. Thiết kế trên đĩa
 
@@ -98,10 +98,10 @@ của pool = số Read của pager.
 ## C. Kết quả
 
 **23. Chiều cao đo được có nằm trong cận không?**
-Có, ở mọi N và page size (Hình rq1_height). Ví dụ N = 10⁷, 4 KB: L = {{L_1E7}}, cận {{L_BOUND_1E7}}.
+Có, ở mọi N và page size (Hình rq1_height). Ví dụ N = 10⁷, 4 KB: L = 6, cận 5..6.
 
 **24. Một lookup cache lạnh đọc mấy page? Vì sao ít hơn L?**
-≤ L, thực tế {{READS_1E6}} ở N = 10⁶: các mức trên cùng (gốc và mức 2) nằm sẵn trong buffer pool sau vài
+≤ L, thực tế 1,43 (L = 5) ở N = 10⁶, page 4 KB: các mức trên cùng (gốc và mức 2) nằm sẵn trong buffer pool sau vài
 lookup đầu tiên, nên chỉ các mức dưới phải đọc đĩa.
 
 **25. Tăng page size thì sao?**
@@ -112,10 +112,10 @@ một lần cập nhật nhỏ phải ghi lại cả page lớn.
 K giảm (slide 6): key 8/16/64 B → K = 34/32/23 với value 100 B; value 16 B → K = 96. Cây cao hơn hoặc thấp hơn tương ứng.
 
 **27. Biến thể nào tốt cho khóa tăng dần (W1)? Vì sao?**
-{{W1_WINNER}}: node trái giữ ~90% nên độ đầy ~87% thay vì ~50%: ít page hơn, ít ghi hơn.
+Tách 90/10: giảm 42% số page ghi ở W1 (0,041 so với 0,071). Node trái giữ ~90%, nên khi chèn tăng dần thuần thì độ đầy ~87% thay vì ~48% (test), tức ít page hơn và ít ghi hơn. Với khóa ngẫu nhiên nó không khác mặc định.
 
 **28. Vì sao tách bottom-up không ít hơn một lượt bao nhiêu khi khóa ngẫu nhiên?**
-Cả hai cuối cùng đều tách mọi node đầy lên; khác nhau ở thời điểm. Đo được chênh dưới 1%.
+Cả hai cuối cùng đều tách mọi node đầy lên; khác nhau ở thời điểm. Đo được chênh dưới 1% I/O. Nhưng bottom-up chỉ fetch ~5 page/insert so với ~10: Put mặc định đi xuống hai lần (tìm khóa trước để ghi đè không tách nhầm, rồi mới chèn); lần hai trúng pool nên I/O đĩa như nhau.
 
 **29. Xóa lười được gì, mất gì?**
 Được: ít mượn/gộp hơn, ít ghi hơn khi xóa. Mất: node có thể chỉ còn 1 khóa, độ đầy giảm, cây có thể cao
@@ -123,7 +123,7 @@ hơn mức cận của định lý (định lý giả sử ≥ t−1 khóa mỗi
 
 **30. Chia lại trước khi tách (redistribute) được gì, mất gì?**
 Độ đầy cao hơn (~82% thay vì 69% với khóa ngẫu nhiên), ít node hơn; nhưng phải đọc thêm page anh em và
-ghi 3 page (cha + 2 con), nên tốn I/O hơn mỗi lần chèn.
+ghi 3 page (cha + 2 con), nên tốn I/O hơn mỗi lần chèn. Đo được: đọc ít hơn 11 đến 13% (W3, W5), nhưng W2 (chèn ngẫu nhiên) tăng 59% I/O (4,10 so với 2,57).
 
 **31. Vì sao tiêu chí chọn dùng I/O chứ không dùng thời gian?**
 Thời gian phụ thuộc máy (WSL, cache hai tầng, CPU dùng chung); số page I/O chỉ phụ thuộc thuật toán và

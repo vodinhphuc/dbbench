@@ -64,9 +64,9 @@ một **bảng quyết định**: tính chất workload → biến thể nên d�
 ### 4. Ràng buộc và điều kiện
 
 - **Dữ liệu:** N từ 10⁴ đến 10⁷ bản ghi; key 8 đến 64 B; value 16 đến 500 B. File lớn nhất khoảng
-  {{FILE_MAX}} (N = 10⁷, page 16 KB).
-- **Thời gian:** mỗi lần chạy vài giây tới khoảng một phút; toàn bộ ma trận RQ1 + RQ2 ({{RUNS_TOTAL}} lần
-  chạy) xong trong {{RUN_TIME}} trên máy đo.
+  2,5 GB (N = 10⁷, page 4 KB, nạp tăng dần).
+- **Thời gian:** mỗi lần chạy vài giây tới khoảng một phút; toàn bộ ma trận RQ1 + RQ2 (268 lần
+  chạy) xong trong khoảng 24 phút (RQ1: 12,4 phút; RQ2: 11,5 phút) trên máy đo.
 - **Bộ nhớ:** buffer pool chỉ bằng **5% số page dữ liệu**, nên cây không bao giờ nằm gọn trong RAM
   "một cách tình cờ": mọi lần đọc page không có trong pool đều thành một lần đọc đĩa và được đếm.
 - **Điều kiện thực tế:** trong dự án thật, cơ sở dữ liệu chạy trên rất nhiều loại hạ tầng (máy ảo
@@ -241,7 +241,7 @@ Viết bằng Go 1.27, chỉ dùng thư viện chuẩn; biểu đồ bằng Pyth
 | `storage/pager` | file page cố định, free list, đếm I/O | 265 | 15 |
 | `storage/page` | header, slotted page, meta, CRC32C, công thức sức chứa | 385 | 12 |
 | `storage/bufferpool` | Clock, pin, page bẩn, checksum | 224 | 7 |
-| `btree` | tìm, chèn, xóa, scan, 6 biến thể, bộ kiểm tra bất biến | {{BTREE_LOC}} | 17 (+96 test con) |
+| `btree` | tìm, chèn, xóa, scan, 6 biến thể, bộ kiểm tra bất biến | 1622 | 17 (+96 test con) |
 | `bench/workload`, `bench/runner` | sinh workload W1–W7, Zipf; một lần đo → một dòng CSV | 558 | 5 |
 | `cmd/bench`, `cmd/runall`, `cmd/repl` | chạy một lần đo, chạy ma trận (tiếp tục được nếu dừng giữa chừng), demo | 418 | |
 
@@ -253,7 +253,7 @@ Viết bằng Go 1.27, chỉ dùng thư viện chuẩn; biểu đồ bằng Pyth
 - **Differential test:** 20.000 thao tác ngẫu nhiên (chèn, xóa, đọc, quét) chạy song song trên cây và
   trên một `map` của Go, so mọi kết quả, cho **tất cả 48 tổ hợp hợp lệ của `TreeOptions`** ở t = 2 và
   t = 3, cộng 200.000 thao tác ở sức chứa thật (t = 16).
-- Mỗi lần đo của benchmark tự chạy `Check()` ở cuối và các kiểm tra hợp lý (sanity): hit + miss =
+- Mỗi lần đo của benchmark tự chạy `Check()` ở cuối và các kiểm tra hợp lý (sanity): hit + miss + số page mới cấp =
   fetch; lookup cache lạnh đọc không quá L page.
 
 ### 2. Phương pháp đo
@@ -264,9 +264,112 @@ RQ1 về xây cây (chiều cao, độ đầy, số lần tách); pha đo cho ch
 **3 lần** với seed khác nhau (RQ1: 90 lần chạy, RQ2: 178 lần chạy, gồm 10 lần lặp một cấu hình để đo
 mức nhiễu). Biểu đồ vẽ **trung vị**, thanh sai số là min đến max của các lần lặp.
 
-{{RQ1}}
+### 3. RQ1: B-tree có hành xử đúng như lý thuyết không?
 
-{{RQ2}}
+Cấu hình: key 16 B, value 100 B; N = 10⁴ đến 10⁷; page 4, 8, 16 KB; nạp ngẫu nhiên hoặc tăng dần; mỗi ô
+3 lần lặp (con số là trung vị). Sau khi nạp, đo 200.000 lookup với cache lạnh (W3, uniform).
+
+{{include data/rq1_nsweep.md}}
+
+<img src="figures/rq1_height.png" alt="Chiều cao đo được so với cận lý thuyết">
+
+**(a) Chiều cao: 24/24 ô nằm trong cận của định lý.** Với page 4 KB (t = 16), L tăng 3 → 4 → 5 → 6 khi
+N tăng 10 lần mỗi bước, đúng dạng logarit. Page lớn hơn làm t tăng nên cây thấp hơn: ở N = 10⁷, L = 6 /
+5 / 4 với page 4 / 8 / 16 KB. Cây luôn nằm ở **nửa trên** của khoảng cận vì node chỉ đầy ~69%: số con
+thực tế khoảng 0,69 × 2t, không phải 2t.
+
+<img src="figures/rq1_fill.png" alt="Độ đầy theo thứ tự nạp">
+
+**(b) Độ đầy: khớp lý thuyết đến chữ số thứ hai.** Khóa ngẫu nhiên: 0,685 đến 0,702, đúng giá trị
+ln 2 ≈ 0,693 của Yao (1978), và không phụ thuộc N hay page size. Khóa tăng dần: 0,484 đến 0,497, tức
+~50%. Lý do: mỗi lần tách, nửa trái giữ t−1 khóa và không bao giờ nhận thêm khóa nào nữa, vì mọi khóa
+sau đều lớn hơn.
+
+<img src="figures/rq1_splits.png" alt="Số lần tách trên mỗi lần chèn">
+
+**(c) Số lần tách trên mỗi lần chèn: luôn ≤ 1/(t−1).** Khóa ngẫu nhiên: 0,047 với t = 16 (cận 0,067);
+0,023 với t = 32 (cận 0,032); 0,011 với t = 65 (cận 0,016). Khóa tăng dần **chạm đúng cận** (0,067 /
+0,032 / 0,016), vì mỗi node mới nhận đúng t−1 khóa rồi lại tách. Đây là trường hợp xấu nhất của định
+lý, và chương trình đo ra đúng trường hợp đó.
+
+<img src="figures/rq1_reads_per_lookup.png" alt="Số page đọc mỗi lookup">
+
+**(d) Số page đọc mỗi lookup: ≤ L, và thấp hơn L nhiều.** Ở N = 10⁶, page 4 KB, L = 5 nhưng mỗi lookup
+chỉ đọc 1,43 page từ đĩa. Buffer pool (5% số page) giữ sẵn gốc và các mức trên (chúng ít page và được
+mọi lookup chạm vào), nên chỉ 1 đến 2 mức dưới cùng phải đọc đĩa. Lý thuyết đếm **truy cập node**
+(= L, ở đây khoảng 5 fetch/lookup); pool biến phần lớn truy cập đó thành hit. Cây nạp tăng dần đọc
+nhiều hơn (1,67 so với 1,43) vì đầy ~50% nên có nhiều page hơn, và pool 5% che được ít hơn. Page 16 KB
+giảm xuống ~1,0 page/lookup ở mọi N ≥ 10⁶.
+
+**(e) Ghi mỗi lần chèn.** Khóa tăng dần: chỉ 0,07 page ghi/insert (4 KB), vì mọi lần chèn rơi vào cùng
+đường phải nhất, đường này nằm trong pool và chỉ được ghi khi `Flush`. Khóa ngẫu nhiên: ~1 page/insert
+khi N lớn, vì lá bị đẩy khỏi pool trước khi được chèn lần sau. Đây là lý do thực tế của lời khuyên
+"dùng khóa tăng dần cho khóa chính" (ví dụ auto-increment trong InnoDB).
+
+**(f) Kích thước khóa và giá trị (N = 10⁶, page 4 KB): đúng công thức K = ⌊(P−40)/(k+v+10)⌋.**
+
+{{include data/rq1_keyvalue.md}}
+
+Giá trị lớn thì K giảm mạnh: value 500 B chỉ còn K = 7 (t = 4), cây cao L = 9, mỗi lookup đọc 2,34 page,
+và file lớn gấp 4,6 lần so với value 100 B. Value 16 B cho K = 96, L = 4, chỉ 1,09 page/lookup. Khóa 8 → 16 B
+gần như không đổi gì, vì ô (cell) bị giá trị chiếm phần lớn. Hệ quả thiết kế: **không nên để giá trị
+lớn nằm trong node**. Nên lưu riêng và trỏ tới (cách làm của B+tree và các DBMS với dữ liệu lớn).
+
+**Thời gian.** Số lookup/s giảm khi N tăng (1,57 triệu → 0,32 triệu ở 4 KB), theo số page phải đọc.
+Page 16 KB đọc ít page hơn nhưng lookup/s lại thấp hơn, vì mỗi lần đọc chép 16 KB và tìm nhị phân trên
+node 129 khóa. Trên WSL2, thời gian bị cache hai tầng chi phối (mục 5), nên các kết luận ở trên dựa
+vào số page.
+
+### 4. RQ2: Biến thể nào tốt cho workload nào?
+
+Cấu hình: N = 10⁶ bản ghi nạp ngẫu nhiên, page 4 KB, key 16 B, value 100 B, pool 5%; đo M = 200.000 thao
+tác; 7 cấu hình (mặc định + 6 biến thể ở II.4) × 8 ô workload × 3 lần lặp. **Biến thể áp dụng cả khi
+nạp**, nên cây được xây theo đúng biến thể đó. Tiêu chí chọn (SPEC §6.4): I/O trung vị mỗi thao tác thấp
+nhất; các biến thể cách nhau dưới 5% I/O thì chọn biến thể có throughput cao hơn.
+
+<img src="figures/rq2_io_per_op.png" alt="I/O mỗi thao tác theo biến thể">
+
+**Bảng quyết định:**
+
+{{include data/rq2_decision.md}}
+
+Kết luận cho từng biến thể:
+
+1. **Tách 90/10: thắng rõ khi chèn khóa tăng dần (W1), giảm 42% số page ghi** (0,041 so với 0,071).
+   Node trái giữ 90% nên ít lần tách và ít page mới hơn; độ đầy của toàn cây tăng từ 0,644 lên 0,715
+   chỉ sau 200.000 lần chèn. Với khóa ngẫu nhiên (W2 đến W7), biến thể này **không khác gì mặc định**,
+   vì nó chỉ kích hoạt trên đường phải nhất. Rủi ro gần như bằng không, nên đây là lựa chọn tốt cho
+   bảng có khóa tăng dần (id, timestamp).
+2. **Chia lại trước khi tách: con dao hai lưỡi.** Cây nạp với biến thể này đầy 0,82 thay vì 0,69, nên
+   có ít page hơn khoảng 16%, pool che được nhiều hơn, và **đọc ít hơn 11 đến 13%** (W3, W5). Nhưng khi
+   chèn khóa ngẫu nhiên (W2), mỗi lần node đầy phải đọc anh em và ghi 3 page: **I/O tăng 59%** (4,10 so
+   với 2,57), tệ nhất trong cả bảng; W7 cũng tệ hơn mặc định 6%. Hợp với dữ liệu ít ghi, đọc nhiều
+   (tương tự lý do B*-tree và `FILLFACTOR` cao khi dữ liệu ít đổi).
+3. **Xóa lười: thắng khi xóa nhiều (W7 uniform, −5,3% I/O)** vì bỏ được phần lớn các lần mượn và gộp.
+   Độ đầy giảm nhẹ (0,657 so với 0,663). Ở W7 zipf nó cũng có I/O thấp nhất (2,098), nhưng chỉ hơn tách
+   bottom-up 2,8%, nên theo tiêu chí §6.4 bottom-up được chọn vì throughput cao hơn.
+4. **Tách khi tràn (bottom-up): I/O như mặc định** (chênh 0,3 đến 0,5%), đúng như lý thuyết: cuối cùng
+   cả hai đều tách đúng các node đầy. Khác biệt nằm ở **truy cập logic**: Put mặc định đi xuống **hai
+   lần** (lần đầu tìm xem khóa đã có chưa, vì ghi đè thì không được tách gì; lần sau mới chèn), nên
+   khoảng 10 fetch/insert so với khoảng 5 của bottom-up. Lần đi thứ hai trúng hết trong pool, nên số page
+   đọc từ đĩa như nhau.
+5. **Xóa sửa thiếu hụt (bottom-up):** như mặc định ở mọi ô (W7: 2,624 so với 2,632).
+6. **Tìm tuần tự trong node: I/O giống hệt mặc định** (đúng như dự đoán: chỉ đổi CPU), nhưng chậm hơn
+   khi node chạm nhiều: W1 chỉ đạt 0,91 triệu op/s so với 1,65 triệu (−45%), vì mỗi node tốn O(K) phép
+   so sánh thay vì O(log K).
+
+Hai kiểm tra chéo cho thấy số liệu đáng tin: (i) biến thể xóa cho **đúng cùng số I/O** với mặc định ở
+các workload không xóa (W1 đến W5); (ii) tìm tuần tự cho **cùng I/O** ở mọi ô. Nếu bộ đo sai hay có
+nhiễu ngẫu nhiên thì hai điều này đã không xảy ra.
+
+**Mức nhiễu:** W5 uniform, cấu hình mặc định, chạy lại 10 lần với 10 seed:
+
+{{include data/rq2_noise.md}}
+
+Số page I/O dao động chỉ **0,5%** giữa các lần, nhỏ hơn mọi khác biệt được kết luận ở trên (≥ 5%), còn
+throughput dao động 6% và p99 tới 12%. Điều này xác nhận lựa chọn dùng I/O làm tiêu chí chính.
+
+Số liệu đầy đủ của mọi ô: phụ lục A.
 
 ### 5. Các yếu tố có thể ảnh hưởng tính hợp lệ
 
@@ -276,6 +379,11 @@ mức nhiễu). Biểu đồ vẽ **trung vị**, thanh sai số là min đến 
 - **Mức nhiễu** đo bằng cách chạy lại một cấu hình 10 lần (bảng ở III.4): số page I/O gần như không đổi
   giữa các lần, còn throughput dao động rõ hơn.
 - **Phạm vi N** dừng ở 10⁷ bản ghi; xu hướng logarit của chiều cao đã thấy rõ từ 10⁴ đến 10⁷.
+- **Một kiểm tra sanity ban đầu bị sai và đã được sửa:** quy tắc "hit + miss = fetch" quên rằng
+  cấp page mới (`NewPage`) cũng tính là một fetch nhưng không đọc gì. 84/178 lần chạy RQ2 (những lần có
+  tách node trong pha đo) bị đánh dấu sai. Kiểm lại: ở cả 178 dòng, fetch − hit − miss **đúng bằng** số
+  page mới cấp (số lần tách + số lần tách gốc). Vậy số liệu đúng, chỉ quy tắc sai. Quy tắc đã sửa thành
+  hit + miss + page mới = fetch, có thêm cột `new_pages` trong CSV.
 - **Fill factor** ở đây là tỉ lệ ô khóa được dùng, Records / (số node × (2t − 1)), đúng đại lượng của lý
   thuyết; nó khác định nghĩa theo byte trong SPEC §5.4 một hằng số.
 
@@ -301,6 +409,10 @@ mức nhiễu). Biểu đồ vẽ **trung vị**, thanh sai số là min đến 
 
 **Hướng phát triển:** nạp hàng loạt (bulk-load) từ dữ liệu đã sắp; khóa độ dài thay đổi với overflow
 page; WAL để phục hồi sau sự cố; và các cấu trúc của RQ3 đến RQ5.
+
+## Phụ lục A. Số liệu RQ2 đầy đủ (trung vị 3 lần lặp)
+
+{{include data/rq2_all.md}}
 
 ## Tài liệu tham khảo
 

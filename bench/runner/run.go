@@ -104,7 +104,7 @@ var Columns = []string{
 	"height", "min_degree_t", "max_keys", "data_pages", "fill_factor", "splits",
 	// measured phase
 	"secs", "ops_per_sec", "p50_us", "p99_us", "p999_us",
-	"page_fetches", "page_reads", "page_writes", "fsyncs", "pool_hits", "pool_misses", "hit_rate",
+	"page_fetches", "page_reads", "page_writes", "fsyncs", "pool_hits", "pool_misses", "new_pages", "hit_rate",
 	"reads_per_op", "writes_per_op", "io_per_op", "fetches_per_op", "read_ops",
 	"bytes_user", "bytes_disk", "write_amp", "space_amp", "file_bytes", "live_bytes",
 	"end_height", "end_fill_factor", "end_splits", "merges", "borrows", "redistributions", "not_found",
@@ -239,7 +239,7 @@ func Run(cfg Config, dir string) (Row, error) {
 	row["secs"], row["ops_per_sec"] = secs, m/math.Max(secs, 1e-9)
 	row["p50_us"], row["p99_us"], row["p999_us"] = pct(0.50), pct(0.99), pct(0.999)
 	row["page_fetches"], row["page_reads"], row["page_writes"], row["fsyncs"] = d.Fetches, d.Reads, d.Writes, d.Syncs
-	row["pool_hits"], row["pool_misses"] = d.Hits, d.Misses
+	row["pool_hits"], row["pool_misses"], row["new_pages"] = d.Hits, d.Misses, d.NewPages
 	row["hit_rate"] = float64(d.Hits) / math.Max(float64(d.Fetches), 1)
 	row["reads_per_op"], row["writes_per_op"] = float64(d.Reads)/m, float64(d.Writes)/m
 	row["io_per_op"], row["fetches_per_op"] = float64(d.Reads+d.Writes)/m, float64(d.Fetches)/m
@@ -248,14 +248,15 @@ func Run(cfg Config, dir string) (Row, error) {
 	row["write_amp"] = float64(d.BytesWritten) / math.Max(float64(bytesUser), 1)
 	row["space_amp"] = float64(st.FileBytes) / math.Max(float64(st.LiveBytes), 1)
 	row["file_bytes"], row["live_bytes"] = st.FileBytes, st.LiveBytes
+	// Structure counters restart at reopen, so end_splits etc. cover the measured phase only.
 	row["end_height"], row["end_fill_factor"], row["end_splits"] = st.Height, st.FillFactor, st.Splits
 	row["merges"], row["borrows"], row["redistributions"] = st.Merges, st.Borrows, st.Redistributions
 	row["gc_cycles"] = gc1.NumGC - gc0.NumGC
 
 	// Sanity (REQ-BENCH-05).
 	var notes []string
-	if d.Hits+d.Misses != d.Fetches {
-		notes = append(notes, "hits+misses!=fetches")
+	if d.Hits+d.Misses+d.NewPages != d.Fetches { // a new page is fetched but never read
+		notes = append(notes, "hits+misses+new_pages!=fetches")
 	}
 	if cfg.Workload == "W3" && float64(d.Reads)/m > float64(st.Height)+1e-9 {
 		notes = append(notes, fmt.Sprintf("reads/op %.2f > height %d", float64(d.Reads)/m, st.Height))

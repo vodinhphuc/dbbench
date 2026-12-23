@@ -140,7 +140,7 @@ func TestStatsAddUp(t *testing.T) {
 		fetchUnpin(t, bp, pager.PageID(1+(i*7)%10))
 	}
 	s := bp.Stats()
-	if s.Hits+s.Misses != s.Fetches {
+	if s.Hits+s.Misses+s.NewPages != s.Fetches {
 		t.Errorf("hits %d + misses %d != fetches %d", s.Hits, s.Misses, s.Fetches)
 	}
 	if d := pg.IOStats().Reads - reads0; d != s.Misses {

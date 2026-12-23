@@ -32,6 +32,7 @@ type Frame struct {
 // PoolStats counts page accesses through the pool.
 type PoolStats struct {
 	Fetches         uint64 // Fetch + NewPage calls (logical page accesses)
+	NewPages        uint64 // NewPage calls: neither hit nor miss (nothing is read)
 	Hits            uint64 // Fetches served from memory
 	Misses          uint64 // Fetches that read the page from the pager
 	Evictions       uint64 // frames reused for another page
@@ -96,6 +97,7 @@ func (bp *Pool) Fetch(id pager.PageID) (*Frame, error) {
 // the caller formats into it.
 func (bp *Pool) NewPage() (*Frame, error) {
 	bp.stats.Fetches++
+	bp.stats.NewPages++
 	i, err := bp.victim()
 	if err != nil {
 		return nil, err

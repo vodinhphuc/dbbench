@@ -12,7 +12,7 @@ import (
 
 // Index is an ordered key-value store over fixed-size keys and values.
 type Index interface {
-	Get(key []byte) (value []byte, found bool, err error)   // value is a copy
+	Get(key []byte) (value []byte, found bool, err error)    // value is a copy
 	Put(key, value []byte) error                             // overwrites an existing key
 	Delete(key []byte) (found bool, err error)               //
 	Scan(start, end []byte, fn func(k, v []byte) bool) error // [start, end) ascending; end nil = to the end
@@ -46,6 +46,7 @@ type Stats struct {
 type IOCounters struct {
 	Reads, Writes, Syncs, BytesRead, BytesWritten     uint64 // pager (physical)
 	Fetches, Hits, Misses, Evictions, DirtyWritebacks uint64 // buffer pool (logical)
+	NewPages                                          uint64 // pages allocated (fetches with no read)
 }
 
 // Sub returns c − o, the counters for the interval between two snapshots.
@@ -53,6 +54,7 @@ func (c IOCounters) Sub(o IOCounters) IOCounters {
 	return IOCounters{
 		c.Reads - o.Reads, c.Writes - o.Writes, c.Syncs - o.Syncs, c.BytesRead - o.BytesRead, c.BytesWritten - o.BytesWritten,
 		c.Fetches - o.Fetches, c.Hits - o.Hits, c.Misses - o.Misses, c.Evictions - o.Evictions, c.DirtyWritebacks - o.DirtyWritebacks,
+		c.NewPages - o.NewPages,
 	}
 }
 
