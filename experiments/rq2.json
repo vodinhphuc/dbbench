@@ -1,0 +1,21 @@
+{
+  "batch": "rq2",
+  "seed": 2,
+  "base": {"engine": "btree", "key_size": 16, "value_size": 100, "page_size": 4096,
+           "n_records": 1000000, "ops": 200000, "load_order": "random",
+           "pool_pct": 5, "batch_ops": 1000, "check": true, "theta": 0.99},
+  "matrices": [
+    {"name": "readwrite", "reps": 3,
+     "axes": {"workload": ["W3", "W5", "W7"], "distribution": ["uniform", "zipf"],
+              "options": [{}, {"split_timing": "on_overflow"}, {"split_ratio": "skewed_90_10"},
+                          {"overflow": "redistribute"}, {"delete": "fix_underflow"},
+                          {"delete": "lazy"}, {"node_search": "linear"}]}},
+    {"name": "insert", "reps": 3,
+     "axes": {"workload": ["W1", "W2"], "distribution": ["uniform"],
+              "options": [{}, {"split_timing": "on_overflow"}, {"split_ratio": "skewed_90_10"},
+                          {"overflow": "redistribute"}, {"delete": "fix_underflow"},
+                          {"delete": "lazy"}, {"node_search": "linear"}]}},
+    {"name": "noise", "reps": 10, "base": {"workload": "W5", "distribution": "uniform"},
+     "axes": {"options": [{}]}}
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "batch": "rq1",
+  "seed": 1,
+  "base": {"engine": "btree", "key_size": 16, "value_size": 100, "page_size": 4096,
+           "workload": "W3", "distribution": "uniform", "ops": 100000,
+           "pool_pct": 5, "batch_ops": 1000, "check": true},
+  "matrices": [
+    {"name": "nsweep", "reps": 3,
+     "axes": {"n_records": [10000, 100000, 1000000, 10000000],
+              "page_size": [4096, 8192, 16384],
+              "load_order": ["sequential", "random"]}},
+    {"name": "valuesize", "reps": 3, "base": {"n_records": 1000000, "load_order": "random"},
+     "axes": {"value_size": [16, 100, 500]}},
+    {"name": "keysize", "reps": 3, "base": {"n_records": 1000000, "load_order": "random"},
+     "axes": {"key_size": [8, 16, 64]}}
+  ]
+}
