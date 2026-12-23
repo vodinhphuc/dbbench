@@ -5,9 +5,6 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-
-	"github.com/vodinhphuc/dbbench/storage/page"
-	"github.com/vodinhphuc/dbbench/storage/pager"
 )
 
 // Letter-key trees (lecture examples) use 4-byte keys and values.
@@ -53,70 +50,12 @@ func letterTree(t *testing.T, maxKeys int, to TreeOptions) *Tree {
 	return openTree(t, Options{KeySize: lks, ValueSize: lvs, Tree: to})
 }
 
-// buildTree writes a tree given level by level, each node a space-separated
-// list of letter keys, e.g. {{"G M P X"}, {"A C D E", "J K", "N O", "R S T U V", "Y Z"}}.
-// Children of level d+1 are handed out left to right: a node with n keys
-// takes the next n+1 nodes.
+// buildTree writes a tree given level by level (see LoadLevels).
 func buildTree(t *testing.T, tr *Tree, levels [][]string) {
 	t.Helper()
-	old := tr.root
-	ids := make([][]uint64, len(levels))
-	frames := make([][]*nodeFrame, len(levels))
-	records := uint64(0)
-	for d, row := range levels {
-		for _, spec := range row {
-			f, err := tr.newNode(d == len(levels)-1)
-			if err != nil {
-				t.Fatal(err)
-			}
-			ids[d] = append(ids[d], uint64(f.ID))
-			frames[d] = append(frames[d], &nodeFrame{f.ID, strings.Fields(spec)})
-			tr.unpin(f)
-		}
+	if err := tr.LoadLevels(levels, letterKey, letterVal("x")); err != nil {
+		t.Fatalf("buildTree: %v", err)
 	}
-	for d, row := range frames {
-		next := 0
-		for _, nf := range row {
-			f, err := tr.fetch(nf.id)
-			if err != nil {
-				t.Fatal(err)
-			}
-			for i, k := range nf.keys {
-				var c uint64
-				if d+1 < len(levels) {
-					c = ids[d+1][next]
-					next++
-				}
-				cell := tr.makeCell(0, append(letterKey(k), letterVal(k)...))
-				binary.LittleEndian.PutUint64(cell, c)
-				insertCell(f.Data, i, cell)
-				records++
-			}
-			if d+1 < len(levels) {
-				page.SetAux1(f.Data, ids[d+1][next])
-				next++
-			}
-			tr.dirty(f)
-			tr.unpin(f)
-		}
-		if d+1 < len(levels) && next != len(ids[d+1]) {
-			t.Fatalf("buildTree: level %d has %d children for %d nodes below", d, next, len(ids[d+1]))
-		}
-	}
-	tr.root = frames[0][0].id
-	tr.height = len(levels)
-	tr.records = records
-	if err := tr.bp.FreePage(old); err != nil {
-		t.Fatal(err)
-	}
-	if err := tr.Check(); err != nil {
-		t.Fatalf("buildTree produced an invalid tree: %v", err)
-	}
-}
-
-type nodeFrame struct {
-	id   pager.PageID
-	keys []string
 }
 
 // levels reads the tree back in buildTree's format.
