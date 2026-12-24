@@ -23,7 +23,7 @@ h2.title{font-size:26px;margin:0 0 4px}
 .card h3{margin:0 0 10px;font-size:16px}
 .row{display:flex;gap:16px;flex-wrap:wrap}
 .row>.card{flex:1;min-width:260px}
-.grid{display:grid;gap:16px}
+.grid{display:grid;gap:16px}.grid>*{min-width:0}
 .g2{grid-template-columns:1fr 1fr}.g3{grid-template-columns:repeat(3,1fr)}.g4{grid-template-columns:repeat(4,1fr)}.g6{grid-template-columns:repeat(6,1fr)}
 .kpi .l{font-size:11px;letter-spacing:.04em;text-transform:uppercase;color:var(--mut)}
 .kpi .v{font-size:26px;font-weight:700;margin-top:2px;white-space:nowrap}
@@ -79,6 +79,39 @@ tr.sel td{background:var(--teal2)}
 .note{font-size:12px;color:var(--mut);margin-top:6px}
 .err{color:var(--red);margin-top:6px}
 svg text{font-family:inherit}
+/* ---------- responsive: the layout adapts to the window, not one fixed size ---------- */
+.playgrid{grid-template-columns:minmax(0,1fr) 290px;gap:14px}
+.split{grid-template-columns:1.3fr 1fr}.split.rev{grid-template-columns:1fr 1.2fr}
+h2.title{font-size:clamp(20px,1vw + 12px,28px)}
+/* wide screens: give the side column a bit more room */
+@media (min-width:1600px){.playgrid{grid-template-columns:minmax(0,1fr) 340px}}
+/* small laptops: slimmer sidebar, drop its footer text */
+@media (max-width:1180px){
+  nav{width:172px;padding:20px 12px}nav .foot{display:none}nav a{padding:9px 10px}
+  main{padding:18px 18px 40px}.g6{grid-template-columns:repeat(3,1fr)}
+}
+/* tablets / split-screen: sidebar becomes a top bar, columns stack */
+@media (max-width:980px){
+  body{flex-direction:column}
+  nav{width:100%;height:auto;position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:6px;padding:8px 12px;overflow-x:auto}
+  nav h1{font-size:16px;margin:0 10px 0 0;white-space:nowrap}
+  nav a{margin:0;white-space:nowrap}
+  .playgrid,.split,.split.rev,.g2,.g3{grid-template-columns:minmax(0,1fr)}
+  .g4{grid-template-columns:repeat(2,1fr)}
+  .pyr{grid-template-columns:80px 1fr}.pyr>:nth-child(3n){grid-column:2;font-size:12px;margin-top:-4px}
+}
+/* phones */
+@media (max-width:640px){
+  .g4,.g6{grid-template-columns:repeat(2,1fr)}
+  .lbl{width:auto}.head .sub{display:none}
+  .hexgrid{grid-template-columns:repeat(4,1fr)}
+  .card{overflow-x:auto}
+}
+/* short windows (laptop + browser chrome): tighten vertical spacing */
+@media (max-height:700px){
+  main{padding-top:12px}.head{margin-bottom:8px}
+  .card{padding:12px 14px;margin-bottom:12px}.kpi .v{font-size:22px}
+}
 </style>
 </head>
 <body>
@@ -119,7 +152,7 @@ svg text{font-family:inherit}
     <div class="note" id="optNote"></div>
   </details>
 
-  <div class="grid" style="grid-template-columns:minmax(0,1fr) 290px;gap:14px">
+  <div class="grid playgrid">
     <div>
       <div class="card tight">
         <div class="bar">
@@ -135,12 +168,10 @@ svg text{font-family:inherit}
           <input type="text" id="pKey" placeholder="key: B, 42" style="width:84px" onkeydown="if(event.key==='Enter')cmd('put')">
           <button class="pri" onclick="cmd('put')">put</button>
           <button onclick="cmd('get')">get</button>
-          <button onclick="cmd('del')">delete</button>
-          <span class="sep"></span>
+          <button onclick="cmd('del')" style="margin-right:4px">delete</button>
           <input type="number" id="pN" value="20" style="width:52px" title="số key">
           <select id="pOrder" title="thứ tự key khi fill"><option value="random">random</option><option value="sequential">tăng dần</option></select>
-          <button onclick="cmd('fill')">fill</button>
-          <span class="sep"></span>
+          <button onclick="cmd('fill')" style="margin-right:4px">fill</button>
           <button onclick="cmd('cold')" title="Flush, đóng và mở lại file: buffer pool rỗng, lệnh sau phải đọc đĩa">cold pool</button>
         </div>
         <div class="err" id="pErr"></div>
@@ -252,7 +283,7 @@ svg text{font-family:inherit}
     <span class="muted">(hoặc dùng cây hiện tại)</span>
   </div><div class="err" id="dErr"></div></div>
   <div class="grid g6" id="dKpis"></div>
-  <div class="grid" style="grid-template-columns:1.3fr 1fr">
+  <div class="grid split">
     <div class="card"><h3>Tổ chức logic theo tầng</h3><p class="note" style="margin-top:0">Mỗi node là một page. Độ rộng thanh theo thang log của số page.</p><div class="pyr" id="pyr"></div></div>
     <div class="card"><h3>Công thức đang áp dụng</h3><div id="dForm"></div></div>
   </div>
@@ -408,9 +439,13 @@ function drawTree() {
   const lay = ST.levels.map(row => row.map(layoutNode));
   const rowW = lay.map(r => r.reduce((a, l) => a + l.w, 0) + GAP * (r.length - 1));
   const W = Math.max(600, ...rowW) + 40, H = ST.levels.length * LH + 10;
-  // Shrink a wide tree to the panel (not below 80%, where text gets too
-  // small); past that the panel scrolls.
-  const scale = Math.max(0.8, Math.min(1, ($('treeWrap').clientWidth - 4) / W));
+  // Fit the tree to the panel width: shrink a wide tree (not below 80%, where
+  // text gets too small; past that the panel scrolls), and grow a small tree
+  // on a big screen (up to 1.6x, and never taller than the visible window).
+  const wrap0 = $('treeWrap');
+  const fitW = (wrap0.clientWidth - 4) / W;
+  const fitH = Math.max(1, (innerHeight - wrap0.getBoundingClientRect().top - 70) / H);
+  const scale = Math.max(0.8, Math.min(fitW, fitH, 1.6));
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
   svg.setAttribute('width', W * scale); svg.setAttribute('height', H * scale);
   const pos = {};
@@ -809,7 +844,7 @@ async function showPage(id) {
         <div style="width:${pct(used)}%;background:#1f6f68">${n} cell × ${p.cell_size} B</div>
       </div>
       <div class="legend" style="margin:6px 0 14px"><span><i style="background:#14213d"></i>header · 40 B</span><span><i style="background:#5b4b8a"></i>mảng slot ${n} × 2 B · ${slotEnd - hdr} B</span><span><i style="background:#fff;border:1px solid #aaa"></i>vùng trống</span><span><i style="background:#1f6f68"></i>${n} cell: child 8 + key ${ST.config.key_size} + value ${ST.config.value_size}</span></div>
-      <div class="grid" style="grid-template-columns:1fr 1.2fr">
+      <div class="grid split rev">
         <div><b>Header 40 byte (little-endian)</b>
           <div class="hexgrid" style="margin:8px 0">${hex.map((h, b) => `<div style="border-bottom-color:${FCOL[owner[b]] || '#ccc'}" title="byte ${b}: ${owner[b] || ''}">${h.toUpperCase()}</div>`).join('')}</div>
           <table>${p.fields.map(f => `<tr><td style="white-space:nowrap"><i style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${FCOL[f.name]}"></i> <span class="mono">${f.name}</span></td><td class="muted" style="white-space:nowrap">byte ${f.from}${f.to > f.from ? '–' + f.to : ''}</td><td>${esc(f.value)}</td></tr>`).join('')}</table></div>
@@ -825,7 +860,9 @@ async function showPage(id) {
 }
 
 // ---------- boot ----------
-window.addEventListener('resize', () => ST && drawTree());
+// Redraw size-dependent SVGs (tree, charts) once the user stops resizing.
+let resizeT;
+window.addEventListener('resize', () => { clearTimeout(resizeT); resizeT = setTimeout(() => { if (ST) drawTree(); if (RQ1) { drawRQ1(); drawRQ2(); } }, 120); });
 api('/api/state').then(s => {
   applyState(s);
   const h = location.hash.slice(1); // e.g. #disk opens that screen directly
