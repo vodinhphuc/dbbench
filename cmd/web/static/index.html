@@ -8,15 +8,16 @@
 :root{--navy:#14213d;--bg:#f6f4ee;--card:#fcfbf7;--line:#e4dfd3;--ink:#1d1c1a;--mut:#6b6862;
 --teal:#1f6f68;--teal2:#d9ebe8;--teal3:#8fc0b9;--org:#c2571a;--org2:#f8e4d6;--red:#b3261e;--purple:#5b4b8a}
 *{box-sizing:border-box}
-html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:14px/1.45 "Be Vietnam Pro","Segoe UI",system-ui,sans-serif}
+html,body{margin:0;min-height:100%;background:var(--bg);color:var(--ink);font:14px/1.45 "Be Vietnam Pro","Segoe UI",system-ui,sans-serif}
 body{display:flex}
-nav{width:220px;flex:none;background:var(--navy);color:#cfd6e6;padding:22px 18px;position:sticky;top:0;height:100vh}
+nav{width:210px;flex:none;align-self:flex-start;box-sizing:border-box;background:var(--navy);color:#cfd6e6;padding:22px 18px;position:sticky;top:0;height:100vh}
 nav h1{color:#fff;font-size:20px;margin:0 0 22px}
 nav a{display:block;padding:10px 14px;border-radius:8px;color:#cfd6e6;text-decoration:none;margin-bottom:4px;cursor:pointer}
 nav a.on{background:var(--teal);color:#fff;font-weight:600}
 nav .foot{font-size:12px;margin-top:26px;color:#9fb0cc;line-height:1.5}
-main{flex:1;padding:28px 36px 60px;min-width:0}
-h2.title{font-size:30px;margin:0 0 6px}
+main{flex:1;padding:20px 28px 50px;min-width:0}
+h2.title{font-size:26px;margin:0 0 4px}
+.head{display:flex;align-items:baseline;gap:16px;flex-wrap:wrap;margin-bottom:12px}.head .sub{margin:0}
 .sub{color:var(--mut);margin:0 0 18px;max-width:900px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin-bottom:16px}
 .card h3{margin:0 0 10px;font-size:16px}
@@ -25,7 +26,7 @@ h2.title{font-size:30px;margin:0 0 6px}
 .grid{display:grid;gap:16px}
 .g2{grid-template-columns:1fr 1fr}.g3{grid-template-columns:repeat(3,1fr)}.g4{grid-template-columns:repeat(4,1fr)}.g6{grid-template-columns:repeat(6,1fr)}
 .kpi .l{font-size:11px;letter-spacing:.04em;text-transform:uppercase;color:var(--mut)}
-.kpi .v{font-size:26px;font-weight:700;margin-top:2px}
+.kpi .v{font-size:26px;font-weight:700;margin-top:2px;white-space:nowrap}
 .kpi .n{font-size:12px;color:var(--mut)}
 .kpi.hl{background:var(--teal2);border-color:var(--teal3)}
 label{font-size:13px;color:var(--mut)}
@@ -43,7 +44,7 @@ th{background:#efebe2;text-align:left;font-weight:600;padding:7px 9px}
 td{padding:6px 9px;border-top:1px solid var(--line);vertical-align:top}
 td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 tr.sel td{background:var(--teal2)}
-.pill{display:inline-block;padding:1px 9px;border-radius:10px;font-size:12px;background:var(--teal2);color:var(--teal)}
+.pill{white-space:nowrap;display:inline-block;padding:1px 9px;border-radius:10px;font-size:12px;background:var(--teal2);color:var(--teal)}
 .pill.miss{background:var(--org2);color:var(--org)}
 .pill.bad{background:#f6d6d3;color:var(--red)}
 .mono{font-family:ui-monospace,"Cascadia Mono",Consolas,monospace;font-size:12.5px}
@@ -67,6 +68,14 @@ tr.sel td{background:var(--teal2)}
 .pyr .b{background:var(--teal);color:#fff;border-radius:6px;text-align:center;padding:5px 0;font-size:12px;margin:0 auto;min-width:60px}
 .pyr .b.leaf{background:var(--teal2);color:var(--ink);border:1px solid var(--teal3)}
 #stTable td:first-child{white-space:nowrap}
+.card.tight{padding:12px 14px;margin-bottom:12px}
+.cfg{padding:10px 14px;margin-bottom:12px}.cfg summary{cursor:pointer;list-style:none;font-size:13px}.cfg summary::-webkit-details-marker{display:none}
+.link{color:var(--teal);text-decoration:underline;margin-left:8px}
+.lbl{font-size:13px;width:74px;flex:none}.sep{width:6px}
+.tight .bar{gap:6px}.tight button{padding:5px 11px}
+.kpi.hl .v{font-size:21px}
+.stgrid{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:13px}.stgrid .k{color:var(--mut)}
+#treeWrap svg{display:block;margin:0 auto}
 .note{font-size:12px;color:var(--mut);margin-top:6px}
 .err{color:var(--red);margin-top:6px}
 svg text{font-family:inherit}
@@ -77,7 +86,7 @@ svg text{font-family:inherit}
   <h1>DB Bench</h1>
   <a data-p="play" class="on">Cây tương tác</a>
   <a data-p="exp">Thí nghiệm</a>
-  <a data-p="theory">Lý thuyết và số đo</a>
+  <a data-p="theory">Lý thuyết &amp; số đo</a>
   <a data-p="disk">Cấu trúc trên đĩa</a>
   <div class="foot">Mọi con số đến từ engine thật (Go, page I/O thật trên file).<br><br>
     Roadmap: B+tree (RQ3), extendible hash (RQ4), LSM-tree (RQ5), so sánh RUM (RQ6).<br><br>
@@ -87,11 +96,12 @@ svg text{font-family:inherit}
 
 <!-- ============ 1. PLAYGROUND ============ -->
 <section class="page on" id="play">
-  <h2 class="title">Cây tương tác</h2>
-  <p class="sub">Một B-tree thật trên file. Mỗi lệnh chạy trên engine, rồi vẽ lại cây kèm page id. Page vừa thay đổi được viền cam, đường đi của <b>get</b> tô xanh. Mỗi lệnh đều báo chi phí page I/O của nó.</p>
+  <div class="head"><h2 class="title">Cây tương tác</h2>
+    <p class="sub">B-tree thật trên file: mỗi lệnh chạy trên engine, rồi vẽ lại cây và báo page I/O của lệnh đó.</p></div>
 
-  <div class="card">
-    <div class="bar">
+  <details class="card cfg" id="cfgBox">
+    <summary><b>Cấu hình cây:</b> <span id="cfgSummary"></span> <span class="link">Đổi cấu hình ▾</span></summary>
+    <div class="bar" style="margin-top:10px">
       <label>Preset</label>
       <select id="pPreset">
         <option value="lecture">Lecture: max keys 5 (t = 3), như slide</option>
@@ -104,43 +114,46 @@ svg text{font-family:inherit}
       <label>overflow</label><select id="o_overflow"><option value="">split</option><option value="redistribute">redistribute</option></select>
       <label>delete</label><select id="o_delete"><option value="">preemptive (lecture)</option><option value="fix_underflow">fix underflow (bottom-up)</option><option value="lazy">lazy</option></select>
       <label>node search</label><select id="o_node_search"><option value="">binary</option><option value="linear">linear</option></select>
-      <button class="org" onclick="resetTree()">Reset cây</button>
+      <button class="org" id="resetBtn" onclick="resetTree()">Reset cây</button>
     </div>
     <div class="note" id="optNote"></div>
-  </div>
+  </details>
 
-  <div class="grid" style="grid-template-columns:minmax(0,1fr) 330px">
+  <div class="grid" style="grid-template-columns:minmax(0,1fr) 290px;gap:14px">
     <div>
-      <div class="card">
+      <div class="card tight">
         <div class="bar">
-          <input type="text" id="pKey" placeholder="key: chữ (B) hoặc số (42)" style="width:210px" onkeydown="if(event.key==='Enter')cmd('put')">
-          <button class="pri" onclick="cmd('put')">put</button>
-          <button onclick="cmd('get')">get</button>
-          <button onclick="cmd('del')">delete</button>
-          <span style="width:14px"></span>
-          <input type="number" id="pN" value="50" style="width:90px">
-          <select id="pOrder"><option value="random">random</option><option value="sequential">sequential</option></select>
-          <button onclick="cmd('fill')">fill</button>
-          <span style="width:14px"></span>
-          <button onclick="cmd('cold')" title="Flush, đóng và mở lại file: buffer pool rỗng">cold pool</button>
-        </div>
-        <div class="bar" style="margin-top:10px">
-          <b style="font-size:13px">Kịch bản bài giảng:</b>
-          <button onclick="script('insert')">Slide 30 → 33 (insert)</button>
-          <button onclick="script('delete')">Slide 45 → 49 (delete)</button>
+          <b class="lbl">Kịch bản</b>
+          <button onclick="script('insert')">▶ Insert (slide 30–33)</button>
+          <button onclick="script('delete')">▶ Delete (slide 45–49)</button>
           <button class="pri" id="stepBtn" onclick="stepScript()" disabled>Bước tiếp ▸</button>
           <span class="muted" id="scriptPos"></span>
         </div>
         <div class="caption" id="caption" style="display:none"></div>
+        <div class="bar" style="margin-top:10px">
+          <b class="lbl">Lệnh</b>
+          <input type="text" id="pKey" placeholder="key: B, 42" style="width:84px" onkeydown="if(event.key==='Enter')cmd('put')">
+          <button class="pri" onclick="cmd('put')">put</button>
+          <button onclick="cmd('get')">get</button>
+          <button onclick="cmd('del')">delete</button>
+          <span class="sep"></span>
+          <input type="number" id="pN" value="20" style="width:52px" title="số key">
+          <select id="pOrder" title="thứ tự key khi fill"><option value="random">random</option><option value="sequential">tăng dần</option></select>
+          <button onclick="cmd('fill')">fill</button>
+          <span class="sep"></span>
+          <button onclick="cmd('cold')" title="Flush, đóng và mở lại file: buffer pool rỗng, lệnh sau phải đọc đĩa">cold pool</button>
+        </div>
         <div class="err" id="pErr"></div>
       </div>
       <div id="treeWrap"><svg id="treeSvg" width="100%" height="240"></svg></div>
+      <div class="legend" id="treeLegend" style="margin-top:6px"><span><i style="background:#f8e4d6;border:2px solid #c2571a"></i>page vừa thay đổi</span><span><i style="background:#d9ebe8;border:2px solid #1f6f68"></i>đường đi của get</span><span><i style="background:#1f6f68"></i>key tìm thấy</span><span class="muted">pN = page id trên đĩa (bấm để xem byte) · rê chuột lên node để xem mọi key</span></div>
       <div class="card" id="shapeCard" style="display:none;margin-top:16px"><h3>Hình dạng cây (quá lớn để vẽ từng node)</h3><div id="shapeBox"></div></div>
     </div>
     <div>
-      <div class="card kpi hl"><div class="l">I/O của lệnh vừa chạy</div><div class="v" id="ioMain">–</div><div class="n" id="ioDetail"></div></div>
-      <div class="card"><h3>Trạng thái cây</h3><table id="stTable"></table></div>
-      <div class="card"><h3>Nhật ký lệnh</h3><div class="log" id="log"></div></div>
+      <div class="card kpi hl tight"><div class="l">I/O của lệnh vừa chạy</div><div class="v" id="ioMain">–</div><div class="n" id="ioDetail"></div>
+        <div class="note">fetch = số node chạm vào (qua buffer pool) · disk I/O = pread/pwrite thật xuống file</div></div>
+      <div class="card tight"><h3>Trạng thái cây</h3><div class="stgrid" id="stTable"></div></div>
+      <div class="card tight"><h3>Nhật ký lệnh</h3><div class="log" id="log"></div></div>
     </div>
   </div>
 </section>
@@ -159,9 +172,9 @@ svg text{font-family:inherit}
     <div class="card"><h3>Workload</h3><div class="form">
       <label>Workload</label><select id="eW">
         <option value="W1">W1 insert sequential</option><option value="W2">W2 insert random</option>
-        <option value="W3" selected>W3 100% read (YCSB-C)</option><option value="W4">W4 95% read</option>
-        <option value="W5">W5 50% read / 50% update (YCSB-A)</option><option value="W6">W6 short scan</option>
-        <option value="W7">W7 50% insert / 50% delete</option></select>
+        <option value="W3" selected>W3 100% read</option><option value="W4">W4 95% read</option>
+        <option value="W5">W5 50% read / update</option><option value="W6">W6 short scan</option>
+        <option value="W7">W7 insert / delete</option></select>
       <label>Phân phối</label><select id="eDist"><option value="uniform">uniform</option><option value="zipf">zipf θ = 0.99</option></select>
       <label>Số thao tác M</label><select id="eM"><option>20000</option><option selected>100000</option><option>200000</option></select>
     </div></div>
@@ -179,7 +192,7 @@ svg text{font-family:inherit}
     </div></div>
   </div>
   <div class="card" style="background:var(--teal2);border-color:var(--teal3)">
-    <div class="bar"><b id="ePlan"></b><span style="flex:1"></span>
+    <div class="bar" style="flex-wrap:nowrap"><b id="ePlan" style="flex:1;min-width:0"></b>
       <button class="pri" id="runBtn" onclick="runExp()">Chạy</button></div>
     <div class="err" id="eErr"></div>
   </div>
@@ -223,7 +236,7 @@ svg text{font-family:inherit}
       <div><table id="rq2Table"></table><div class="caption" id="rq2Why"></div></div>
     </div>
   </div>
-  <div class="card"><h3>Bảng quyết định</h3><table id="decTable"></table></div>
+  <div class="card"><h3>Bảng quyết định</h3><table id="decTable"></table><div class="note">Tiêu chí chọn (SPEC §6.4): I/O/op thấp nhất; nếu variant khác chỉ kém dưới 5% I/O mà ops/s cao hơn thì chọn variant đó. Vì vậy cột "được chọn" có thể khác cột "I/O thấp nhất" (W1, W7 zipf).</div></div>
 </section>
 
 <!-- ============ 4. ON DISK ============ -->
@@ -246,7 +259,7 @@ svg text{font-family:inherit}
   <div class="card">
     <div class="bar"><h3 style="margin:0">Lần theo một lookup</h3><span style="flex:1"></span>
       <input type="text" id="tKey" placeholder="key (trống = ngẫu nhiên)" style="width:190px" onkeydown="if(event.key==='Enter')trace()">
-      <label><input type="checkbox" id="tCold"> cold pool (mở lại file trước)</label>
+      <label><input type="checkbox" id="tCold" checked> cold pool (mở lại file trước)</label>
       <button class="pri" onclick="trace()">Trace</button></div>
     <div class="note">Mỗi dòng là một lần <span class="mono">pool.Fetch</span>; miss thì <span class="mono">pread</span> tại offset = page id × page size. Bấm “Xem” để mở page bên dưới.</div>
     <table id="trTable" style="margin-top:8px"></table>
@@ -280,7 +293,11 @@ document.querySelectorAll('nav a').forEach(a => a.onclick = () => {
   document.querySelectorAll('.page').forEach(p => p.classList.toggle('on', p.id === a.dataset.p));
   if (a.dataset.p === 'disk') refreshDisk();
   if (a.dataset.p === 'theory') loadResults();
+  if (location.hash.slice(1) !== a.dataset.p) history.pushState(null, '', '#' + a.dataset.p);
+  window.scrollTo(0, 0);
 });
+// Back/forward and typed URLs (#exp, #theory, #disk) switch screens too.
+window.addEventListener('hashchange', () => document.querySelector(`nav a[data-p=${location.hash.slice(1) || 'play'}]`)?.click());
 
 // ---------- 1. playground ----------
 let ST = null, lastTrace = null, lastChanged = [];
@@ -298,7 +315,7 @@ function currentOptions() {
 }
 // Changing the preset or a knob does nothing until Reset: say so on the button.
 function markPending() {
-  const b = document.querySelector('button[onclick="resetTree()"]');
+  const b = $('resetBtn'); $('cfgBox').open = true;
   b.textContent = 'Reset cây (chưa áp dụng)'; b.classList.add('pri');
 }
 ['pPreset', ...OPT_KEYS.map(k => 'o_' + k)].forEach(id => $(id).addEventListener('change', markPending));
@@ -307,7 +324,7 @@ async function resetTree(preset, opts) {
   try {
     const cfg = {...PRESETS[preset || $('pPreset').value], options: opts || currentOptions()};
     applyState(await api('/api/reset', cfg));
-    const rb = document.querySelector('button[onclick="resetTree()"]'); rb.textContent = 'Reset cây'; rb.classList.remove('pri');
+    const rb = $('resetBtn'); rb.textContent = 'Reset cây'; rb.classList.remove('pri');
     lastTrace = null; lastChanged = [];
     $('log').innerHTML = ''; $('ioMain').textContent = '–'; $('ioDetail').textContent = '';
     addLog('reset: ' + (ST.options || 'default'), null);
@@ -346,15 +363,16 @@ function applyState(s) {
   const inB = st.Height >= s.l_min && st.Height <= s.l_max;
   $('stTable').innerHTML = [
     ['Bản ghi N', fmt(st.Records)],
-    ['t · keys/node', `${s.t} · ${s.t - 1}…${s.max_keys}`],
+    ['t · key/node', `${s.t} · ${s.t - 1}…${s.max_keys}`],
     ['Chiều cao L', `${st.Height} <span class="${inB ? 'ok' : 'no'}">(cận ${s.l_min}..${s.l_max})</span>`],
     ['Node pages', fmt(st.DataPages)],
     ['Fill factor', fmt(100 * st.FillFactor, 1) + '%'],
     ['split · merge', `${fmt(st.Splits)} · ${fmt(st.Merges)}`],
-    ['borrow · redistribute', `${fmt(st.Borrows)} · ${fmt(st.Redistributions)}`],
-    ['File', `${fmt(s.pages)} page · free list ${s.free_count}`],
-    ['Options', `<span class="mono">${esc(s.options || 'default')}</span>`],
-  ].map(([a, b]) => `<tr><td class="muted">${a}</td><td>${b}</td></tr>`).join('');
+    ['borrow · redistr.', `${fmt(st.Borrows)} · ${fmt(st.Redistributions)}`],
+    ['File', `${fmt(s.pages)} page · free ${s.free_count}`],
+  ].map(([a, b]) => `<div class="k">${a}</div><div>${b}</div>`).join('');
+  const nonDefault = (s.options || '').split(' ').filter(o => o && !/=(preemptive|even|split|binary)$/.test(o) && !o.startsWith('max_keys'));
+  $('cfgSummary').textContent = `${s.config.max_keys ? 'max keys ' + s.max_keys : 'page ' + s.config.page_size + ' B, value ' + s.config.value_size + ' B'} → t = ${s.t} · ${nonDefault.length ? nonDefault.join(', ') : 'thuật toán của bài giảng (default)'}`;
   $('optNote').textContent = `Đang dùng: page ${s.config.page_size} B, key ${s.config.key_size} B, value ${s.config.value_size} B → K = ${s.max_keys} keys/node, t = ${s.t}; buffer pool ${s.pool_size} frames. Đổi preset/options rồi bấm Reset.`;
   drawTree();
 }
@@ -386,7 +404,7 @@ function drawTree() {
   const pathPages = new Set((lastTrace || []).map(s => s.page));
   const foundStep = lastTrace && lastTrace[lastTrace.length - 1].found ? lastTrace[lastTrace.length - 1] : null;
   const changed = new Set(lastChanged);
-  const GAP = 16, LH = 96, NH = 30;
+  const GAP = 16, LH = 72, NH = 30;
   const lay = ST.levels.map(row => row.map(layoutNode));
   const rowW = lay.map(r => r.reduce((a, l) => a + l.w, 0) + GAP * (r.length - 1));
   const W = Math.max(600, ...rowW) + 40, H = ST.levels.length * LH + 10;
@@ -575,14 +593,18 @@ async function loadResults() {
 }
 
 // tiny SVG chart: x log-scale, series of points, optional band per series
-function chart(svg, {series, xs, ylab, ymin = 0, ymax, xfmt = nLabel, dashed = {}}) {
-  const W = svg.clientWidth || 380, H = +svg.getAttribute('height'), L = 44, R = 12, T = 10, B = 34;
+function chart(svg, {series, xs, ylab, ymin = 0, ymax, xfmt = nLabel, dashed = {}, ints = false}) {
+  // T = 26 leaves a strip above the plot for the legend, so it never covers a line.
+  const W = svg.clientWidth || 380, H = +svg.getAttribute('height'), L = 44, R = 12, T = 26, B = 34;
   const lx = xs.map(Math.log10), x0 = Math.min(...lx), x1 = Math.max(...lx);
-  const all = series.flatMap(s => s.pts.map(p => p[1]).concat(s.band ? s.band.flat() : []));
-  ymax = ymax ?? Math.max(...all) * 1.12;
+  // Reference lines count toward the y-range too, or a bound above the data gets clipped off.
+  const all = series.flatMap(s => s.pts.map(p => p[1]).concat(s.band ? s.band.flat() : [], s.ref ? s.ref.map(p => p[1]) : []));
+  ymax = ymax ?? (ints ? Math.ceil(Math.max(...all)) + 1 : Math.max(...all) * 1.12);
+  // ints: one gridline per whole number (tree height is never fractional).
+  const ticks = ints ? Array.from({length: ymax - ymin + 1}, (_, i) => ymin + i) : [0, 1, 2, 3, 4].map(i => ymin + (ymax - ymin) * i / 4);
   const X = x => L + (Math.log10(x) - x0) / (x1 - x0 || 1) * (W - L - R), Y = y => T + (1 - (y - ymin) / (ymax - ymin)) * (H - T - B);
   let o = '';
-  for (let i = 0; i <= 4; i++) { const y = ymin + (ymax - ymin) * i / 4; o += `<line x1="${L}" x2="${W - R}" y1="${Y(y)}" y2="${Y(y)}" stroke="#ebe7de"/><text x="${L - 6}" y="${Y(y) + 4}" font-size="10" text-anchor="end" fill="#6b6862">${fmt(y, ymax < 0.2 ? 3 : ymax < 3 ? 2 : 1)}</text>`; }
+  for (const y of ticks) { o += `<line x1="${L}" x2="${W - R}" y1="${Y(y)}" y2="${Y(y)}" stroke="#ebe7de"/><text x="${L - 6}" y="${Y(y) + 4}" font-size="10" text-anchor="end" fill="#6b6862">${ints ? y : fmt(y, ymax < 0.2 ? 3 : ymax < 3 ? 2 : 1)}</text>`; }
   xs.forEach(x => o += `<text x="${X(x)}" y="${H - 16}" font-size="10" text-anchor="middle" fill="#6b6862">${xfmt(x)}</text>`);
   o += `<text x="${(L + W - R) / 2}" y="${H - 2}" font-size="10" text-anchor="middle" fill="#6b6862">${ylab}</text>`;
   series.forEach(s => {
@@ -595,7 +617,7 @@ function chart(svg, {series, xs, ylab, ymin = 0, ymax, xfmt = nLabel, dashed = {
     s.pts.forEach(p => o += `<circle cx="${X(p[0])}" cy="${Y(p[1])}" r="3.5" fill="${s.color}"><title>${s.name}: ${p[1]}</title></circle>`);
   });
   let lx2 = L + 6;
-  series.forEach(s => { o += `<rect x="${lx2}" y="${T + 2}" width="10" height="10" fill="${s.color}" rx="2"/><text x="${lx2 + 14}" y="${T + 11}" font-size="10.5">${s.name}</text>`; lx2 += 14 + s.name.length * 6 + 12; });
+  series.forEach(s => { o += `<rect x="${lx2}" y="4" width="10" height="10" fill="${s.color}" rx="2"/><text x="${lx2 + 14}" y="13" font-size="10.5">${s.name}</text>`; lx2 += 14 + s.name.length * 6 + 12; });
   svg.innerHTML = o;
 }
 const PCOL = {4096: '#1f6f68', 8192: '#c2571a', 16384: '#5b4b8a'};
@@ -609,7 +631,7 @@ function drawRQ1() {
     const t = (d.find(r => r.page_size === P) || {}).min_degree_t;
     return {name: P / 1024 + ' KB', color: PCOL[P], pts: per(P, f), band: band && Ns.map(n => bounds(n, t)), ref: ref && Ns.map(n => [n, ref(t)])};
   });
-  chart($('cH'), {series: ser(r => r.height, true), xs: Ns, ylab: 'số bản ghi N (dải = cận định lý)', ymin: 0});
+  chart($('cH'), {series: ser(r => r.height, true), xs: Ns, ylab: 'số bản ghi N (dải = cận định lý)', ymin: 0, ints: true});
   chart($('cR'), {series: ser(r => r.reads_per_op), xs: Ns, ylab: 'N · W3, buffer pool 5%'});
   chart($('cS'), {series: ser(r => r.splits / r.n_records, false, t => 1 / (t - 1)), xs: Ns, ylab: 'N (nét đứt = cận 1/(t−1))', ymin: 0});
   const f = median(d.map(r => r.fill_factor));
@@ -688,7 +710,7 @@ function drawRQ2() {
     o += `<line x1="${L + lo}" x2="${L + hi}" y1="${y + rowH / 2}" y2="${y + rowH / 2}" stroke="#1d1c1a" stroke-width="2"/>`;
     o += `<text x="${L + w + 6}" y="${y + rowH / 2 + 4}" font-size="11" fill="#6b6862">${fmt(m.io[v], 3)}</text>`;
   });
-  o += `<text x="${(L + W - R) / 2}" y="${H - 4}" font-size="10.5" text-anchor="middle" fill="#6b6862">(page read + write) / thao tác · cam = được chọn · vạch = min..max 3 lần lặp</text>`;
+  o += `<text x="${(L + W - R) / 2}" y="${H - 4}" font-size="10.5" text-anchor="middle" fill="#6b6862">(page read + write) / thao tác · cam = được chọn · vạch = min..max</text>`;
   svg.innerHTML = o;
   $('rq2Table').innerHTML = '<tr><th>Variant</th><th class="num">read/op</th><th class="num">write/op</th><th class="num">fill cuối</th><th class="num">ops/s</th></tr>' +
     vs.map(v => { const rs = cell[v]; return `<tr class="${v === m.win ? 'sel' : ''}"><td>${v}</td><td class="num">${fmt(median(rs.map(r => r.reads_per_op)), 3)}</td><td class="num">${fmt(median(rs.map(r => r.writes_per_op)), 3)}</td><td class="num">${fmt(median(rs.map(r => r.end_fill_factor)), 3)}</td><td class="num">${fmt(m.tp[v])}</td></tr>`; }).join('');
@@ -790,7 +812,7 @@ async function showPage(id) {
       <div class="grid" style="grid-template-columns:1fr 1.2fr">
         <div><b>Header 40 byte (little-endian)</b>
           <div class="hexgrid" style="margin:8px 0">${hex.map((h, b) => `<div style="border-bottom-color:${FCOL[owner[b]] || '#ccc'}" title="byte ${b}: ${owner[b] || ''}">${h.toUpperCase()}</div>`).join('')}</div>
-          <table>${p.fields.map(f => `<tr><td><i style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${FCOL[f.name]}"></i> <span class="mono">${f.name}</span></td><td class="muted">byte ${f.from}${f.to > f.from ? '–' + f.to : ''}</td><td>${esc(f.value)}</td></tr>`).join('')}</table></div>
+          <table>${p.fields.map(f => `<tr><td style="white-space:nowrap"><i style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${FCOL[f.name]}"></i> <span class="mono">${f.name}</span></td><td class="muted" style="white-space:nowrap">byte ${f.from}${f.to > f.from ? '–' + f.to : ''}</td><td>${esc(f.value)}</td></tr>`).join('')}</table></div>
         <div><b>Mảng slot và cell</b>
           <table style="margin-top:8px"><tr><th>Slot @byte</th><th class="num">Cell tại byte</th><th>Key</th><th>${p.leaf ? 'child' : 'child (con trái)'}</th></tr>
           ${(p.slots || []).slice(0, 40).map(s => `<tr class="${lastTrace && lastTrace.some(t => t.page === id && t.slot === s.index) ? 'sel' : ''}"><td class="mono">${s.index} @${s.at}</td><td class="num mono">${s.offset}</td><td><b>${esc(s.key)}</b><br><span class="mono muted" style="font-size:11px">…${s.key_hex.slice(-16)}</span></td><td>${p.leaf ? '<span class="muted">0 (leaf)</span>' : `<a href="#" onclick="showPage(${s.child});return false">page ${s.child}</a>`}</td></tr>`).join('')}
