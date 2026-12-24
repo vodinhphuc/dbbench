@@ -8,6 +8,24 @@ go build -o bin/ ./cmd/...
 go test ./...            # ~1 min: every test green, including the lecture replays
 ```
 
+## 0. Web UI (preferred for the demo)
+
+```bash
+./bin/web                 # run from the repo root (reads results/*.csv); open http://localhost:8080
+```
+
+- **Cây tương tác**: "Slide 30 → 33 (insert)" then "Bước tiếp ▸" replays the lecture one step at a time,
+  with a caption per step; changed pages get an orange border, each command shows its page I/O.
+  "Slide 45 → 49 (delete)" does the five delete cases. Type a key + `get` to highlight the search path.
+- **Thí nghiệm**: one real benchmark run (e.g. N = 100,000, W1, then again with "90/10 split") and the
+  theory-vs-measured table; runs stay in the history table for comparison.
+- **Lý thuyết và số đo**: drag page/key/value/N sliders to see K, t, height bounds; RQ1 charts and the
+  RQ2 decision table from the real CSVs.
+- **Cấu trúc trên đĩa**: "Dựng" 100,000 keys, tick "cold pool", Trace → misses = disk reads; click
+  "Xem" to open any page's bytes (header fields, slot array, cells). Page 0 shows the meta page.
+
+The REPL below is the fallback if the browser is not available.
+
 ## 1. The lecture's insert example (slides 30–33), t = 3
 
 ```

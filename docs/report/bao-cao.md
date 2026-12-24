@@ -91,8 +91,8 @@ F, M, G, D, B. Output do chương trình in ra (lệnh `tree` của REPL), vẽ 
 
 Mỗi bước khớp đúng hình trên slide 30 đến 33 và 45 đến 49 (được kiểm tự động trong
 `btree/lecture_test.go`). Kèm theo mỗi lệnh, chương trình in chi phí, ví dụ lần split khi insert Q:
-`page fetches 5 · disk reads 1, writes 0`. Lần đọc đĩa duy nhất đó là để lấy page 1 từ danh sách
-page trống (free list) cho node mới, nên `p1[U V]` xuất hiện ở hình cuối.
+`page fetches 5 · disk reads 1, writes 0`. Lần đọc đĩa duy nhất đó là để lấy page 1 từ free list
+cho node mới, nên `p1[U V]` xuất hiện ở hình cuối.
 
 ## II. Giải pháp
 

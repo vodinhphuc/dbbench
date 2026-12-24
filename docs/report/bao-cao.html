@@ -179,8 +179,8 @@ F, M, G, D, B. Output do chương trình in ra (lệnh <code>tree</code> của R
 
 <p>Mỗi bước khớp đúng hình trên slide 30 đến 33 và 45 đến 49 (được kiểm tự động trong
 <code>btree/lecture_test.go</code>). Kèm theo mỗi lệnh, chương trình in chi phí, ví dụ lần split khi insert Q:
-<code>page fetches 5 · disk reads 1, writes 0</code>. Lần đọc đĩa duy nhất đó là để lấy page 1 từ danh sách
-page trống (free list) cho node mới, nên <code>p1[U V]</code> xuất hiện ở hình cuối.</p>
+<code>page fetches 5 · disk reads 1, writes 0</code>. Lần đọc đĩa duy nhất đó là để lấy page 1 từ free list
+cho node mới, nên <code>p1[U V]</code> xuất hiện ở hình cuối.</p>
 <h2 id="ii-giai-phap">II. Giải pháp</h2>
 <h3 id="1-ly-thuyet-b-tree-clrs-18-lecture-6">1. Lý thuyết B-tree (CLRS 18, Lecture 6)</h3>
 <p>Một B-tree với minimum degree <strong>t ≥ 2</strong> là search tree nhiều nhánh thỏa 5 tính chất:</p>
