@@ -35,7 +35,8 @@ select,input[type=text],input[type=number]{font:inherit;padding:6px 8px;border:1
 button{font:inherit;border:1px solid var(--teal);background:#fff;color:var(--teal);padding:6px 14px;border-radius:7px;cursor:pointer}
 button.pri{background:var(--teal);color:#fff;font-weight:600}
 button.org{border-color:var(--org);color:var(--org)}
-button:disabled{opacity:.5;cursor:wait}
+button:disabled{opacity:.5;cursor:not-allowed}
+button.busy{cursor:progress}
 .bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 table{border-collapse:collapse;width:100%;font-size:13px}
 th{background:#efebe2;text-align:left;font-weight:600;padding:7px 9px}
@@ -455,18 +456,22 @@ async function script(name) {
   await resetTree('lecture', {});
   if (name === 'delete') { for (const s of SCRIPTS.insert) await cmd(s.op, s.key); }
   scriptQ = SCRIPTS[name]; scriptI = 0;
-  $('stepBtn').disabled = false;
+  $('stepBtn').disabled = false; $('stepBtn').textContent = 'Bước tiếp ▸';
   $('caption').style.display = 'block';
   $('caption').innerHTML = name === 'insert' ? 'Bấm “Bước tiếp” để nạp cây slide 30.' : 'Cây sau 4 lần insert (slide 45). Bấm “Bước tiếp”.';
   $('scriptPos').textContent = `0 / ${scriptQ.length}`;
 }
 async function stepScript() {
-  const s = scriptQ[scriptI]; if (!s) return;
+  const s = scriptQ[scriptI], btn = $('stepBtn'); if (!s) return;
+  btn.disabled = true; btn.classList.add('busy'); // one step at a time, even on double-click
   await cmd(s.op, s.key);
+  btn.classList.remove('busy');
   scriptI++;
   $('caption').innerHTML = `<b>${s.op === 'lecture' ? 'Nạp' : s.op} ${s.key || ''}</b>: ${s.say}`;
   $('scriptPos').textContent = `${scriptI} / ${scriptQ.length}`;
-  if (scriptI >= scriptQ.length) $('stepBtn').disabled = true;
+  const done = scriptI >= scriptQ.length;
+  btn.disabled = done;
+  btn.textContent = done ? 'Hết kịch bản ✓' : 'Bước tiếp ▸';
 }
 
 // ---------- 2. experiment ----------
