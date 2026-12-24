@@ -335,16 +335,21 @@ func (s *server) apiCmd(r *http.Request) (any, error) {
 			return nil, errors.New("fill: n must be 1..2,000,000")
 		}
 		base := s.tr.Stats().Records
+		// Random keys come from [1, 50 × final size]: small enough to read in
+		// the drawing (3-4 digits for a lecture-sized tree), sparse enough
+		// that few collide. A collision is an overwrite, so report the real
+		// number of new keys.
+		span := int64(max(99, 50*(base+uint64(c.N))))
 		for i := 0; i < c.N && err == nil; i++ {
 			var k uint64
 			if c.Order == "sequential" {
 				k = (base + uint64(i) + 1) * 10
 			} else {
-				k = s.rng.Uint64() >> 24
+				k = uint64(s.rng.Int63n(span)) + 1
 			}
 			err = s.tr.Put(s.key(strconv.FormatUint(k, 10)), s.value("v"))
 		}
-		res.Message = fmt.Sprintf("fill %d (%s)", c.N, c.Order)
+		res.Message = fmt.Sprintf("fill %d (%s): %d key mới", c.N, c.Order, s.tr.Stats().Records-base)
 	case "lecture":
 		if s.tr.Stats().Records != 0 || s.tr.MaxKeysPerNode() != 5 {
 			return nil, errors.New("lecture tree cần cây rỗng với max keys = 5 (t = 3): bấm Reset với preset Lecture")

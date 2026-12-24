@@ -108,7 +108,7 @@ svg text{font-family:inherit}
     <div class="note" id="optNote"></div>
   </div>
 
-  <div class="grid" style="grid-template-columns:1fr 330px">
+  <div class="grid" style="grid-template-columns:minmax(0,1fr) 330px">
     <div>
       <div class="card">
         <div class="bar">
@@ -295,11 +295,18 @@ function currentOptions() {
   OPT_KEYS.forEach(k => { const v = $('o_' + k).value; if (v) o[k] = v; });
   return o;
 }
+// Changing the preset or a knob does nothing until Reset: say so on the button.
+function markPending() {
+  const b = document.querySelector('button[onclick="resetTree()"]');
+  b.textContent = 'Reset cây (chưa áp dụng)'; b.classList.add('pri');
+}
+['pPreset', ...OPT_KEYS.map(k => 'o_' + k)].forEach(id => $(id).addEventListener('change', markPending));
 async function resetTree(preset, opts) {
   $('pErr').textContent = '';
   try {
     const cfg = {...PRESETS[preset || $('pPreset').value], options: opts || currentOptions()};
     applyState(await api('/api/reset', cfg));
+    const rb = document.querySelector('button[onclick="resetTree()"]'); rb.textContent = 'Reset cây'; rb.classList.remove('pri');
     lastTrace = null; lastChanged = [];
     $('log').innerHTML = ''; $('ioMain').textContent = '–'; $('ioDetail').textContent = '';
     addLog('reset: ' + (ST.options || 'default'), null);
@@ -350,6 +357,23 @@ function applyState(s) {
   $('optNote').textContent = `Đang dùng: page ${s.config.page_size} B, key ${s.config.key_size} B, value ${s.config.value_size} B → K = ${s.max_keys} keys/node, t = ${s.t}; buffer pool ${s.pool_size} frames. Đổi preset/options rồi bấm Reset.`;
   drawTree();
 }
+// Node layout: each key gets a cell as wide as its text; a node with more
+// than MAXSHOW keys shows the first 4, a "+N" cell, and the last 3 (the
+// full list is in the tooltip; click the page id for the byte view).
+const MAXSHOW = 12, CHW = 7.4, PAD = 6;
+function layoutNode(n) {
+  const k = n.keys, m = k.length;
+  const shown = m > MAXSHOW ? [...k.slice(0, 4), `+${m - 7}`, ...k.slice(-3)] : k;
+  const cells = shown.map((t, j) => ({t, w: Math.max(24, t.length * CHW + 12), more: m > MAXSHOW && j === 4}));
+  if (!cells.length) cells.push({t: '∅', w: 24});
+  const edges = [PAD]; // x offset of the boundary before cell j
+  cells.forEach(c => edges.push(edges[edges.length - 1] + c.w));
+  // which cell shows key slot i (for the found-key highlight)
+  const cellOf = i => m <= MAXSHOW ? i : i < 4 ? i : i >= m - 3 ? i - (m - 3) + 5 : 4;
+  // x of the pointer to child i (m + 1 children)
+  const childX = i => m <= MAXSHOW ? edges[i] : PAD + (edges[edges.length - 1] - PAD) * i / m;
+  return {cells, edges, cellOf, childX, w: edges[edges.length - 1] + PAD};
+}
 function drawTree() {
   const svg = $('treeSvg');
   if (!ST.levels) {
@@ -361,44 +385,49 @@ function drawTree() {
   const pathPages = new Set((lastTrace || []).map(s => s.page));
   const foundStep = lastTrace && lastTrace[lastTrace.length - 1].found ? lastTrace[lastTrace.length - 1] : null;
   const changed = new Set(lastChanged);
-  const KW = 26, PAD = 8, GAP = 14, LH = 92;
-  const widths = ST.levels.map(row => row.map(n => Math.max(1, n.keys.length) * KW + 2 * PAD));
-  const rowW = widths.map(ws => ws.reduce((a, b) => a + b, 0) + GAP * (ws.length - 1));
-  const W = Math.max(600, ...rowW) + 40, H = ST.levels.length * LH + 20;
-  svg.setAttribute('width', W); svg.setAttribute('height', H);
+  const GAP = 16, LH = 96, NH = 30;
+  const lay = ST.levels.map(row => row.map(layoutNode));
+  const rowW = lay.map(r => r.reduce((a, l) => a + l.w, 0) + GAP * (r.length - 1));
+  const W = Math.max(600, ...rowW) + 40, H = ST.levels.length * LH + 10;
+  // Shrink a wide tree to the panel (not below 80%, where text gets too
+  // small); past that the panel scrolls.
+  const scale = Math.max(0.8, Math.min(1, ($('treeWrap').clientWidth - 4) / W));
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  svg.setAttribute('width', W * scale); svg.setAttribute('height', H * scale);
   const pos = {};
-  let out = '';
   ST.levels.forEach((row, d) => {
     let x = (W - rowW[d]) / 2;
-    row.forEach((n, i) => { pos[n.id] = {x, y: 20 + d * LH, w: widths[d][i], n}; x += widths[d][i] + GAP; });
+    row.forEach((n, i) => { pos[n.id] = {x, y: 16 + d * LH, n, l: lay[d][i]}; x += lay[d][i].w + GAP; });
   });
-  // edges: children of row d are row d+1 in order
-  ST.levels.forEach((row, d) => {
+  let out = '';
+  ST.levels.forEach((row, d) => { // edges: the children of row d are row d+1, in order
     if (d + 1 >= ST.levels.length) return;
     let c = 0;
     row.forEach(n => {
       const p = pos[n.id];
       for (let i = 0; i <= n.keys.length; i++) {
         const ch = ST.levels[d + 1][c++]; if (!ch) continue;
-        const q = pos[ch.id];
-        const onPath = pathPages.has(n.id) && pathPages.has(ch.id);
-        const x1 = p.x + PAD + i * KW;
-        out += `<line x1="${x1}" y1="${p.y + 30}" x2="${q.x + q.w / 2}" y2="${q.y}" stroke="${onPath ? '#1f6f68' : '#b9b3a6'}" stroke-width="${onPath ? 2.5 : 1}"/>`;
+        const q = pos[ch.id], onPath = pathPages.has(n.id) && pathPages.has(ch.id);
+        out += `<line x1="${p.x + p.l.childX(i)}" y1="${p.y + NH}" x2="${q.x + q.l.w / 2}" y2="${q.y}" stroke="${onPath ? '#1f6f68' : '#c9c3b6'}" stroke-width="${onPath ? 2.5 : 1}"/>`;
       }
     });
   });
-  Object.values(pos).forEach(({x, y, w, n}) => {
-    const onPath = pathPages.has(n.id);
-    const ch = changed.has(n.id);
-    out += `<rect x="${x}" y="${y}" width="${w}" height="30" rx="5" fill="${onPath ? '#d9ebe8' : n.leaf ? '#fff' : '#f3f1ea'}" stroke="${ch ? '#c2571a' : onPath ? '#1f6f68' : '#8a8478'}" stroke-width="${ch || onPath ? 2.5 : 1}"/>`;
-    n.keys.forEach((k, i) => {
-      const hit = foundStep && foundStep.page === n.id && foundStep.slot === i;
-      if (hit) out += `<rect x="${x + PAD + i * KW + 1}" y="${y + 4}" width="${KW - 2}" height="22" rx="4" fill="#1f6f68"/>`;
-      out += `<text x="${x + PAD + i * KW + KW / 2}" y="${y + 20}" text-anchor="middle" font-size="${k.length > 3 ? 10 : 14}" font-weight="600" fill="${hit ? '#fff' : '#1d1c1a'}">${esc(k)}</text>`;
+  Object.values(pos).forEach(({x, y, n, l}) => {
+    const onPath = pathPages.has(n.id), ch = changed.has(n.id);
+    const hitCell = foundStep && foundStep.page === n.id ? l.cellOf(foundStep.slot) : -1;
+    out += `<g><title>p${n.id} · ${n.keys.length} key${n.leaf ? ' · leaf' : ''}\n${esc(n.keys.join(' '))}</title>`;
+    out += `<rect x="${x}" y="${y}" width="${l.w}" height="${NH}" rx="5" fill="${onPath ? '#d9ebe8' : n.leaf ? '#fff' : '#f3f1ea'}" stroke="${ch ? '#c2571a' : onPath ? '#1f6f68' : '#8a8478'}" stroke-width="${ch || onPath ? 2.5 : 1}"/>`;
+    l.cells.forEach((c, j) => {
+      const cx = x + l.edges[j];
+      if (j > 0) out += `<line x1="${cx}" y1="${y + 6}" x2="${cx}" y2="${y + NH - 6}" stroke="#ddd8cc"/>`;
+      if (j === hitCell) out += `<rect x="${cx + 2}" y="${y + 4}" width="${c.w - 4}" height="${NH - 8}" rx="4" fill="#1f6f68"/>`;
+      out += `<text x="${cx + c.w / 2}" y="${y + 19.5}" text-anchor="middle" font-size="${c.more ? 11 : 12.5}" font-weight="${c.more ? 400 : 600}" font-style="${c.more ? 'italic' : 'normal'}" fill="${j === hitCell ? '#fff' : c.more ? '#6b6862' : '#1d1c1a'}">${esc(c.t)}</text>`;
     });
-    out += `<text x="${x + w / 2}" y="${y + 44}" text-anchor="middle" font-size="10.5" fill="#6b6862" style="cursor:pointer" onclick="openPage(${n.id})">p${n.id}</text>`;
+    out += `</g><text x="${x + l.w / 2}" y="${y + NH + 14}" text-anchor="middle" font-size="10.5" fill="#6b6862" style="cursor:pointer" onclick="openPage(${n.id})">p${n.id}${n.keys.length > MAXSHOW ? ` · ${n.keys.length} key` : ''}</text>`;
   });
   svg.innerHTML = out;
+  const wrap = $('treeWrap'); // start a scrolling tree centred on its root
+  wrap.scrollLeft = (wrap.scrollWidth - wrap.clientWidth) / 2;
 }
 function openPage(id) { document.querySelector('nav a[data-p=disk]').click(); showPage(id); }
 
@@ -769,6 +798,7 @@ async function showPage(id) {
 }
 
 // ---------- boot ----------
+window.addEventListener('resize', () => ST && drawTree());
 api('/api/state').then(s => {
   applyState(s);
   const h = location.hash.slice(1); // e.g. #disk opens that screen directly
