@@ -45,6 +45,8 @@ pre {{ background: #f6f6f6; padding: 2mm; font-size: 8.3pt; line-height: 1.25; o
 img {{ max-width: 100%; display: block; margin: 2mm auto; break-inside: avoid; }}
 blockquote {{ border-left: 3px solid #888; margin-left: 0; padding-left: 4mm; color: #333; }}
 .center {{ text-align: center; }}
+.caption {{ font-size: 9pt; color: #555; text-align: center; margin: 0 0 4mm; }}
+img {{ max-height: 235mm; width: auto; }}
 </style></head><body>{html}</body></html>"""
     with open(os.path.join(REP, out), "w", encoding="utf-8") as f:
         f.write(page)

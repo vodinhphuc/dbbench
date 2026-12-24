@@ -118,15 +118,15 @@ def rq1(df):
         med, lo, hi = agg(d, "page_size", "fill_factor")
         xs = [list(PAGE_COLORS).index(p) + (j - 0.5) * width for p in med.index]
         ax.bar(xs, med.values, width, yerr=[med - lo, hi - med], capsize=3,
-               label="khóa tăng dần" if order == "sequential" else "khóa ngẫu nhiên")
+               label="key tăng dần" if order == "sequential" else "key ngẫu nhiên")
     ax.axhline(0.5, color="k", ls=":", lw=1)
     ax.axhline(math.log(2), color="r", ls="--", lw=1)
     ax.text(2.45, 0.5, "50%", va="bottom", fontsize=7)
     ax.text(2.45, math.log(2), "ln 2 ≈ 69%", va="bottom", fontsize=7, color="r")
     ax.set_xticks(range(3), [f"{p//1024} KB" for p in PAGE_COLORS])
     ax.set_ylim(0, 1)
-    ax.set_ylabel("độ đầy (khóa / (node × (2t−1)))")
-    ax.set_title(f"Độ đầy node sau khi nạp N = {int(big.n_records.max()):,} bản ghi")
+    ax.set_ylabel("fill factor (key / (node × (2t−1)))")
+    ax.set_title(f"Fill factor node sau khi nạp N = {int(big.n_records.max()):,} bản ghi")
     ax.legend(fontsize=7, loc="lower left")
     save(fig, "rq1_fill.png")
 
@@ -143,8 +143,8 @@ def rq1(df):
         ax.axhline(1 / (t - 1), color=c, ls=":", lw=1)
     ax.set_xscale("log")
     ax.set_xlabel("số bản ghi N")
-    ax.set_ylabel("số lần tách / insert")
-    ax.set_title("Tách node trên mỗi insert (chấm: cận 1/(t−1))")
+    ax.set_ylabel("số lần split / insert")
+    ax.set_title("Split node trên mỗi insert (chấm: cận 1/(t−1))")
     ax.legend(fontsize=7, ncol=2)
     save(fig, "rq1_splits.png")
 
@@ -155,7 +155,7 @@ def rq1(df):
         lo, hi = height_bounds(n, t)
         rows.append({"page": p, "thứ tự": order, "N": f"{n:,}", "t": t, "L đo": int(d.height.median()),
                      "cận L": f"{lo}..{hi}", "fill": d.fill_factor.median(),
-                     "tách/insert": d.splits_per_insert.median(), "1/(t−1)": 1 / (t - 1),
+                     "split/insert": d.splits_per_insert.median(), "1/(t−1)": 1 / (t - 1),
                      "ghi/insert": d.writes_per_insert.median(),
                      "đọc/lookup": d.reads_per_op.median(), "hit rate": d.hit_rate.median(),
                      "nạp (s)": d.load_secs.median(), "lookup/s": d.ops_per_sec.median()})
@@ -178,13 +178,13 @@ def rq1(df):
 
 
 VARIANT_NAMES = {
-    "default": "mặc định (bài giảng)",
-    '{"split_timing":"on_overflow"}': "tách khi tràn (bottom-up)",
-    '{"split_ratio":"skewed_90_10"}': "tách 90/10",
-    '{"overflow":"redistribute"}': "chia lại trước khi tách",
-    '{"delete":"fix_underflow"}': "xóa: sửa thiếu hụt (bottom-up)",
-    '{"delete":"lazy"}': "xóa lười",
-    '{"node_search":"linear"}': "tìm tuần tự trong node",
+    "default": "default (lecture)",
+    '{"split_timing":"on_overflow"}': "split on overflow (bottom-up)",
+    '{"split_ratio":"skewed_90_10"}': "90/10 split",
+    '{"overflow":"redistribute"}': "redistribute before split",
+    '{"delete":"fix_underflow"}': "delete: fix underflow (bottom-up)",
+    '{"delete":"lazy"}': "lazy delete",
+    '{"node_search":"linear"}': "linear node search",
 }
 
 
@@ -218,19 +218,19 @@ def rq2(df):
         lowest = med.idxmin()
         best_rows.append({"workload": w, "phân phối": dist, "được chọn (§6.4)": winner,
                           "I/O/op": med[winner], "I/O thấp nhất": f"{lowest} ({med[lowest]:.3f})",
-                          "I/O/op mặc định": dflt,
-                          "giảm so với mặc định": f"{100*(1-med[winner]/dflt):.1f}%" if dflt else "",
+                          "I/O/op default": dflt,
+                          "giảm so với default": f"{100*(1-med[winner]/dflt):.1f}%" if dflt else "",
                           "ops/s": tp[winner]})
         bi = list(med.index).index(winner)
         ax.get_children()[bi].set_color("#dd8452")
-    fig.suptitle("RQ2: chi phí I/O mỗi thao tác theo biến thể (cam = được chọn theo tiêu chí §6.4)", fontsize=10)
+    fig.suptitle("RQ2: chi phí I/O mỗi thao tác theo variant (cam = được chọn theo tiêu chí §6.4)", fontsize=10)
     save(fig, "rq2_io_per_op.png")
     md_table(pd.DataFrame(best_rows), "rq2_decision.md")
 
     # Full RQ2 numbers.
     rows = []
     for (w, dist, v), x in d.groupby(["workload", "distribution", "variant"]):
-        rows.append({"W": w, "phân phối": dist, "biến thể": v, "đọc/op": x.reads_per_op.median(),
+        rows.append({"W": w, "phân phối": dist, "variant": v, "đọc/op": x.reads_per_op.median(),
                      "ghi/op": x.writes_per_op.median(), "I/O/op": x.io_per_op.median(),
                      "fetch/op": x.fetches_per_op.median(), "hit": x.hit_rate.median(),
                      "fill cuối": x.end_fill_factor.median(), "L cuối": int(x.end_height.median()),
@@ -245,11 +245,11 @@ def rq2(df):
         meds = [d[(d.workload == w) & (d.variant == v) & (d.distribution == "uniform")].end_fill_factor.median() for w in ws]
         ax.bar([i + (j - 3) * width for i in range(len(ws))], meds, width, label=v)
     ax.axhline(math.log(2), color="r", ls="--", lw=1)
-    ax.set_xticks(range(len(ws)), ["W1 insert tăng dần", "W2 insert ngẫu nhiên", "W7 insert/xóa 50/50"])
+    ax.set_xticks(range(len(ws)), ["W1 insert tăng dần", "W2 insert ngẫu nhiên", "W7 insert/delete 50/50"])
     ax.set_ylim(0, 1)
-    ax.set_ylabel("độ đầy cuối pha đo")
+    ax.set_ylabel("fill factor cuối pha đo")
     ax.legend(fontsize=6, ncol=2, loc="lower right")
-    ax.set_title("Độ đầy node theo biến thể (đỏ: ln 2)")
+    ax.set_title("Fill factor node theo variant (đỏ: ln 2)")
     save(fig, "rq2_fill.png")
 
     # Noise floor: the same config 10 times.

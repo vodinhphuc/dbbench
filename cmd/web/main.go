@@ -327,7 +327,7 @@ func (s *server) apiCmd(r *http.Request) (any, error) {
 		if ok, err = s.tr.Delete(s.key(c.Key)); err == nil {
 			res.Message = "delete " + c.Key
 			if !ok {
-				res.Message += ": không có khóa này"
+				res.Message += ": không có key này"
 			}
 		}
 	case "fill":

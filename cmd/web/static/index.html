@@ -112,7 +112,7 @@ svg text{font-family:inherit}
     <div>
       <div class="card">
         <div class="bar">
-          <input type="text" id="pKey" placeholder="khóa: chữ (B) hoặc số (42)" style="width:210px" onkeydown="if(event.key==='Enter')cmd('put')">
+          <input type="text" id="pKey" placeholder="key: chữ (B) hoặc số (42)" style="width:210px" onkeydown="if(event.key==='Enter')cmd('put')">
           <button class="pri" onclick="cmd('put')">put</button>
           <button onclick="cmd('get')">get</button>
           <button onclick="cmd('del')">delete</button>
@@ -244,7 +244,7 @@ svg text{font-family:inherit}
   </div>
   <div class="card">
     <div class="bar"><h3 style="margin:0">Lần theo một lookup</h3><span style="flex:1"></span>
-      <input type="text" id="tKey" placeholder="khóa (trống = ngẫu nhiên)" style="width:190px" onkeydown="if(event.key==='Enter')trace()">
+      <input type="text" id="tKey" placeholder="key (trống = ngẫu nhiên)" style="width:190px" onkeydown="if(event.key==='Enter')trace()">
       <label><input type="checkbox" id="tCold"> cold pool (mở lại file trước)</label>
       <button class="pri" onclick="trace()">Trace</button></div>
     <div class="note">Mỗi dòng là một lần <span class="mono">pool.Fetch</span>; miss thì <span class="mono">pread</span> tại offset = page id × page size. Bấm “Xem” để mở page bên dưới.</div>
@@ -308,7 +308,7 @@ async function resetTree(preset, opts) {
 async function cmd(op, key) {
   $('pErr').textContent = '';
   const body = {op, key: key ?? $('pKey').value.trim(), n: +$('pN').value, order: $('pOrder').value};
-  if ((op === 'put' || op === 'get' || op === 'del') && !body.key) { $('pErr').textContent = 'Nhập một khóa.'; return; }
+  if ((op === 'put' || op === 'get' || op === 'del') && !body.key) { $('pErr').textContent = 'Nhập một key.'; return; }
   try {
     const r = await api('/api/cmd', body);
     lastTrace = r.trace || null; lastChanged = r.changed || [];
@@ -323,7 +323,7 @@ function showIO(r) {
   const disk = (io.Reads || 0) + (io.Writes || 0);
   $('ioMain').textContent = fmt(io.Fetches) + ' fetch · ' + fmt(disk) + ' disk I/O';
   $('ioDetail').innerHTML = `pool hit ${fmt(io.Hits)} · miss ${fmt(io.Misses)} · page mới ${fmt(io.NewPages)}<br>disk read ${fmt(io.Reads)} · disk write ${fmt(io.Writes)} · ${fmt(r.millis, 2)} ms`
-    + (io.Writes === 0 && (io.NewPages > 0 || lastChanged.length) ? '<br><span class="muted">Page bẩn nằm trong buffer pool, chỉ ghi xuống đĩa khi flush hoặc khi bị evict.</span>' : '');
+    + (io.Writes === 0 && (io.NewPages > 0 || lastChanged.length) ? '<br><span class="muted">Page dirty nằm trong buffer pool, chỉ ghi xuống đĩa khi flush hoặc khi bị evict.</span>' : '');
 }
 function addLog(msg, r) {
   const d = document.createElement('div');
@@ -405,18 +405,18 @@ function openPage(id) { document.querySelector('nav a[data-p=disk]').click(); sh
 // lecture scripts (slides 30-33 then 45-49), the same steps as btree/lecture_test.go
 const SCRIPTS = {
   insert: [
-    {op: 'lecture', say: 'Slide 30: cây ban đầu, t = 3 (mỗi node 2..5 khóa).'},
-    {op: 'put', key: 'B', say: 'Insert B: leaf A C D E còn chỗ → chèn thẳng, không split.'},
+    {op: 'lecture', say: 'Slide 30: cây ban đầu, t = 3 (mỗi node 2..5 key).'},
+    {op: 'put', key: 'B', say: 'Insert B: leaf A C D E còn chỗ → insert thẳng, không split.'},
     {op: 'put', key: 'Q', say: 'Insert Q: trên đường đi gặp leaf đầy R S T U V → split trước khi đi xuống, T lên root.'},
-    {op: 'put', key: 'L', say: 'Insert L: root đầy (5 khóa) → split root trước, P thành root mới, chiều cao 2 → 3.'},
+    {op: 'put', key: 'L', say: 'Insert L: root đầy (5 key) → split root trước, P thành root mới, chiều cao 2 → 3.'},
     {op: 'put', key: 'F', say: 'Insert F: leaf A B C D E đầy → split, C lên node cha.'},
   ],
   delete: [
-    {op: 'del', key: 'F', say: 'Case 1: F nằm ở leaf (đủ khóa) → xóa thẳng.'},
-    {op: 'del', key: 'M', say: 'Case 2a: M ở node trong, con trái có ≥ t khóa → predecessor L lên thay M.'},
-    {op: 'del', key: 'G', say: 'Case 2c: cả hai con chỉ có t−1 khóa → merge D E + G + J K, rồi xóa G.'},
-    {op: 'del', key: 'D', say: 'Case 3b: con C L chỉ có t−1 khóa, anh em T X cũng vậy → merge với P; root rỗng, chiều cao 3 → 2.'},
-    {op: 'del', key: 'B', say: 'Case 3a: leaf A B chỉ có t−1 khóa, anh em E J K có t khóa → borrow: C xuống, E lên.'},
+    {op: 'del', key: 'F', say: 'Case 1: F nằm ở leaf (đủ key) → delete thẳng.'},
+    {op: 'del', key: 'M', say: 'Case 2a: M ở internal node, con trái có ≥ t key → predecessor L lên thay M.'},
+    {op: 'del', key: 'G', say: 'Case 2c: cả hai con chỉ có t−1 key → merge D E + G + J K, rồi delete G.'},
+    {op: 'del', key: 'D', say: 'Case 3b: con C L chỉ có t−1 key, sibling T X cũng vậy → merge với P; root rỗng, chiều cao 3 → 2.'},
+    {op: 'del', key: 'B', say: 'Case 3a: leaf A B chỉ có t−1 key, sibling E J K có t key → borrow: C xuống, E lên.'},
   ],
 };
 let scriptQ = [], scriptI = 0;
@@ -482,10 +482,10 @@ function showRun(r) {
   <div class="card"><h3>Lý thuyết so với số đo</h3><table>
     <tr><th>Đại lượng</th><th>Lý thuyết</th><th class="num">Đo</th><th>Kết luận</th></tr>
     <tr><td>Chiều cao L (sau khi nạp)</td><td>⌈log<sub>2t</sub>(N+1)⌉ ≤ L ≤ ⌊log<sub>t</sub>((N+1)/2)⌋+1 = ${lo}..${hi}</td><td class="num">${r.height}</td><td>${verdict(r.height >= lo && r.height <= hi)}</td></tr>
-    <tr><td>Fill factor (nạp ${r.load_order})</td><td>${seq ? '≈ 50% (nửa trái không bao giờ nhận thêm khóa)' : '≈ ln 2 = 69,3% (Yao 1978)'}${r.options && r.options !== '{}' && r.options !== '' ? ' — variant có thể đổi giá trị này' : ''}</td><td class="num">${fmt(100 * r.fill_factor, 1)}%</td><td>${verdict(Math.abs(r.fill_factor - expFill) < 0.03)}</td></tr>
+    <tr><td>Fill factor (nạp ${r.load_order})</td><td>${seq ? '≈ 50% (nửa trái không bao giờ nhận thêm key)' : '≈ ln 2 = 69,3% (Yao 1978)'}${r.options && r.options !== '{}' && r.options !== '' ? ' — variant có thể đổi giá trị này' : ''}</td><td class="num">${fmt(100 * r.fill_factor, 1)}%</td><td>${verdict(Math.abs(r.fill_factor - expFill) < 0.03)}</td></tr>
     <tr><td>Split / insert khi nạp</td><td>&lt; 1/(t−1) = ${fmt(bound, 4)}</td><td class="num">${fmt(splitsPer, 4)}</td><td>${verdict(splitsPer <= bound + 1e-9)}</td></tr>
     ${isRead ? `<tr><td>Page đọc / lookup (cold)</td><td>≤ L = ${r.height} (pool giữ các tầng trên)</td><td class="num">${fmt(r.reads_per_op, 3)}</td><td>${verdict(r.reads_per_op <= r.height)}</td></tr>` : ''}
-    <tr><td>Bất biến (Check) + sanity</td><td>5 tính chất B-tree, không rò page, hit+miss+new = fetch</td><td class="num">${r.structure_ok && r.sanity_ok ? 'đạt' : 'lỗi'}</td><td>${verdict(r.structure_ok && r.sanity_ok)}</td></tr>
+    <tr><td>Invariant (Check) + sanity</td><td>5 tính chất B-tree, không rò page, hit+miss+new = fetch</td><td class="num">${r.structure_ok && r.sanity_ok ? 'đạt' : 'lỗi'}</td><td>${verdict(r.structure_ok && r.sanity_ok)}</td></tr>
   </table>
   <div class="note">${fmt(r.end_splits)} split, ${fmt(r.merges)} merge, ${fmt(r.borrows)} borrow, ${fmt(r.redistributions)} redistribute trong pha đo · file ${fmt(r.file_bytes / 1048576, 1)} MB · fill cuối ${fmt(100 * r.end_fill_factor, 1)}%</div></div>`;
 }
@@ -507,7 +507,7 @@ function calc() {
   const pages = N / (0.693 * (2 * t - 1));
   $('formulas').innerHTML = K < 3 ? '<div class="err">Page quá nhỏ cho bản ghi này (K &lt; 3).</div>' : `
    <div class="formula"><div class="mono">K = ⌊(P − 40) / (k + v + 10)⌋ = ⌊${P - 40} / ${k + v + 10}⌋ = <b>${K}</b></div><div class="note">40 B header; mỗi cell = 8 B con trái + key + value, cộng 2 B slot. Con phải nhất nằm ở aux1.</div></div>
-   <div class="formula"><div class="mono">t = ⌊(K + 1)/2⌋ = <b>${t}</b> → mỗi node ${t - 1}…${2 * t - 1} khóa</div><div class="note">Root được phép có từ 1 đến 2t − 1 khóa.</div></div>
+   <div class="formula"><div class="mono">t = ⌊(K + 1)/2⌋ = <b>${t}</b> → mỗi node ${t - 1}…${2 * t - 1} key</div><div class="note">Root được phép có từ 1 đến 2t − 1 key.</div></div>
    <div class="formula"><div class="mono">⌈log<sub>${2 * t}</sub>(N+1)⌉ ≤ L ≤ ⌊log<sub>${t}</sub>((N+1)/2)⌋ + 1 → <b>${lo} ≤ L ≤ ${hi}</b></div><div class="note">Định lý chiều cao (CLRS 18.1), viết theo số tầng L = h + 1.</div></div>
    <div class="formula"><div class="mono">L ≈ ⌈log<sub>c</sub> N⌉, c = 0,69 × 2t ≈ ${fmt(c, 1)} → <b>L ≈ ${Lexp}</b></div><div class="note">Dự đoán với fill factor 69% (insert random).</div></div>
    <div class="formula"><div class="mono">split / insert &lt; 1/(t − 1) = <b>${fmt(1 / (t - 1), 4)}</b> · số page ≈ ${fmt(pages)} · file ≈ ${fmt(pages * P / 1048576, 1)} MB</div></div>
@@ -536,7 +536,7 @@ async function loadResults() {
   try {
     RQ1 = parseCSV(await (await fetch('/api/results/rq1')).text());
     RQ2 = parseCSV(await (await fetch('/api/results/rq2')).text());
-  } catch (e) { $('rq1Note').innerHTML = '<span class="err">Không đọc được results/*.csv. Chạy server từ thư mục gốc repo (hoặc -results).</span>'; return; }
+  } catch (e) { $('rq1Note').innerHTML = '<span class="err">Không đọc được results/*.csv. Chạy server từ thư mục root repo (hoặc -results).</span>'; return; }
   drawRQ1(); initRQ2(); predTable();
 }
 
@@ -579,7 +579,7 @@ function drawRQ1() {
   chart($('cR'), {series: ser(r => r.reads_per_op), xs: Ns, ylab: 'N · W3, buffer pool 5%'});
   chart($('cS'), {series: ser(r => r.splits / r.n_records, false, t => 1 / (t - 1)), xs: Ns, ylab: 'N (nét đứt = cận 1/(t−1))', ymin: 0});
   const f = median(d.map(r => r.fill_factor));
-  $('rq1Note').innerHTML = `Fill factor trung vị với nạp ${order}: <b>${fmt(100 * f, 1)}%</b> (${order === 'random' ? 'lý thuyết ln 2 = 69,3%' : 'lý thuyết ≈ 50%'}). Mọi điểm chiều cao nằm trong dải cận; ${order === 'sequential' ? 'split / insert chạm đúng cận 1/(t−1) (trường hợp xấu nhất).' : 'split / insert ≈ 0,7 × cận.'}`;
+  $('rq1Note').innerHTML = `Fill factor trung vị với nạp ${order}: <b>${fmt(100 * f, 1)}%</b> (${order === 'random' ? 'lý thuyết ln 2 = 69,3%' : 'lý thuyết ≈ 50%'}). Mọi điểm chiều cao nằm trong dải cận; ${order === 'sequential' ? 'split / insert chạm đúng cận 1/(t−1) (worst case).' : 'split / insert ≈ 0,7 × cận.'}`;
 }
 function predTable() {
   const d = RQ1.filter(r => r.run_id.includes('nsweep') && r.page_size === 4096 && r.n_records === 1e7);
@@ -602,8 +602,8 @@ const VNAME = {'': 'default (lecture)', '{}': 'default (lecture)', 'default': 'd
   '{"delete":"fix_underflow"}': 'delete: fix underflow', '{"delete":"lazy"}': 'lazy delete', '{"node_search":"linear"}': 'linear node search'};
 const VORDER = Object.values(VNAME).filter((v, i, a) => a.indexOf(v) === i);
 const WHY = {
-  'W1 uniform': '90/10 split: insert tăng dần luôn rơi vào node phải nhất. Split 50/50 để lại node trái 50% không bao giờ được chèn thêm; 90/10 giữ 90% ở trái → ít split, ít page mới, ít ghi (−42%).',
-  'W2 uniform': 'Insert random: các variant split cho I/O gần như nhau (bottom-up chỉ hơn 0,4%). Redistribute tệ nhất (+59% I/O): mỗi node đầy phải đọc anh em và ghi 3 page.',
+  'W1 uniform': '90/10 split: insert tăng dần luôn rơi vào node phải nhất. Split 50/50 để lại node trái 50% không bao giờ được insert thêm; 90/10 giữ 90% ở trái → ít split, ít page mới, ít ghi (−42%).',
+  'W2 uniform': 'Insert random: các variant split cho I/O gần như nhau (bottom-up chỉ hơn 0,4%). Redistribute tệ nhất (+59% I/O): mỗi node đầy phải đọc sibling và ghi 3 page.',
   'W3 uniform': 'Đọc 100%: redistribute thắng vì cây được nạp với fill 82% (thay vì 69%) → ít page hơn 16%, buffer pool che được nhiều hơn → ít đọc đĩa hơn 11,6%.',
   'W3 zipf': 'Như W3 uniform; Zipf làm hit rate cao hơn nên mọi variant đọc ít hơn, nhưng thứ hạng giữ nguyên.',
   'W5 uniform': 'Đọc/cập nhật 50/50: update không đổi hình dạng cây, nên lợi thế của cây đầy hơn (redistribute) vẫn giữ.',
@@ -670,7 +670,7 @@ async function refreshDisk() {
     ['Bản ghi', fmt(st.Records), 'meta.record_count'],
     ['Kích thước file', fmt(s.file_bytes / 1048576, 2) + ' MB', `${fmt(s.pages)} page × ${s.config.page_size} B`],
     ['Số tầng L', st.Height, `cận lý thuyết ${s.l_min} ≤ L ≤ ${s.l_max}`],
-    ['Fill factor', fmt(100 * st.FillFactor, 1) + '%', `TB ${fmt(st.Records / Math.max(1, st.DataPages), 1)} / ${s.max_keys} khóa mỗi node`],
+    ['Fill factor', fmt(100 * st.FillFactor, 1) + '%', `TB ${fmt(st.Records / Math.max(1, st.DataPages), 1)} / ${s.max_keys} key mỗi node`],
     ['Page theo loại', `${fmt(st.DataPages)}`, `node · meta 1 · free ${s.free_count}`],
     ['Space amplification', live ? fmt(s.file_bytes / live, 2) : '–', `file / (N × ${s.config.key_size + s.config.value_size} B)`],
   ].map(([l, v, n]) => `<div class="card kpi"><div class="l">${l}</div><div class="v">${v}</div><div class="n">${n}</div></div>`).join('');
@@ -678,7 +678,7 @@ async function refreshDisk() {
   const K = s.max_keys, t = s.t, k = s.config.key_size, v = s.config.value_size, P = s.config.page_size;
   $('dForm').innerHTML = `
    <div class="formula"><div class="mono">K = ⌊(${P} − 40) / (${k} + ${v} + 10)⌋ = ${capK(P, k, v)}${s.config.max_keys ? ` (ghi đè: max keys = ${K})` : ''}</div></div>
-   <div class="formula"><div class="mono">t = ⌊(K + 1)/2⌋ = ${t} → ${t - 1}…${2 * t - 1} khóa/node</div></div>
+   <div class="formula"><div class="mono">t = ⌊(K + 1)/2⌋ = ${t} → ${t - 1}…${2 * t - 1} key/node</div></div>
    <div class="formula"><div class="mono">⌈log<sub>${2 * t}</sub>(N+1)⌉ ≤ L ≤ ⌊log<sub>${t}</sub>((N+1)/2)⌋+1 → ${s.l_min} ≤ L ≤ ${s.l_max}; đo được L = ${st.Height}</div></div>
    <div class="formula"><div class="mono">lookup cold ≤ L = ${st.Height} page đọc · split / insert &lt; 1/(t−1) = ${fmt(1 / (t - 1), 4)}</div><div class="note">Đo được: ${fmt(st.Splits)} split / ${fmt(st.Records)} bản ghi = ${fmt(st.Splits / Math.max(1, st.Records), 4)} (bộ đếm tính từ lần mở file gần nhất; cold pool mở lại file).</div></div>`;
   if (st.Records > 0 && !$('trTable').innerHTML) trace();
@@ -688,7 +688,7 @@ function pyramidHTML(s, detail) {
   return (detail ? '' : '<div class="pyr">') + s.shape.map((l, i) => {
     const w = 18 + 82 * Math.log10(l.nodes + 1) / (mx || 1);
     const leaf = i === s.shape.length - 1;
-    return `<div><b>Tầng ${i + 1}</b>${i === 0 ? ' · root' : leaf ? ' · leaf' : ''}</div><div><div class="b ${leaf ? 'leaf' : ''}" style="width:${w}%">${fmt(l.nodes)} page</div></div><div class="muted" style="font-size:12px">TB ${fmt(l.avg_keys, 1)} khóa (${fmt(100 * l.avg_keys / s.max_keys, 0)}%)${leaf && s.stats.DataPages ? ` · ${fmt(100 * l.nodes / s.stats.DataPages, 1)}% số page` : ''}</div>`;
+    return `<div><b>Tầng ${i + 1}</b>${i === 0 ? ' · root' : leaf ? ' · leaf' : ''}</div><div><div class="b ${leaf ? 'leaf' : ''}" style="width:${w}%">${fmt(l.nodes)} page</div></div><div class="muted" style="font-size:12px">TB ${fmt(l.avg_keys, 1)} key (${fmt(100 * l.avg_keys / s.max_keys, 0)}%)${leaf && s.stats.DataPages ? ` · ${fmt(100 * l.nodes / s.stats.DataPages, 1)}% số page` : ''}</div>`;
   }).join('') + (detail ? '' : '</div>');
 }
 async function buildBig() {
@@ -699,10 +699,10 @@ async function buildBig() {
     const n = +$('dN').value;
     const pool = Math.max(16, Math.ceil(n / (0.69 * (2 * minT(capK(4096, 16, val)) - 1)) * 0.05));
     applyState(await api('/api/reset', {page_size: 4096, key_size: 16, value_size: val, max_keys: 0, pool, options: currentOptions()}));
-    $('dErr').innerHTML = '<span class="muted">Đang chèn…</span>';
+    $('dErr').innerHTML = '<span class="muted">Đang insert…</span>';
     const r = await api('/api/cmd', {op: 'fill', n, order: $('dOrder').value});
     applyState(r.state);
-    $('dErr').innerHTML = `<span class="muted">Đã chèn ${fmt(n)} khóa trong ${fmt(r.millis / 1000, 2)} s · buffer pool ${pool} frames (5%).</span>`;
+    $('dErr').innerHTML = `<span class="muted">Đã insert ${fmt(n)} key trong ${fmt(r.millis / 1000, 2)} s · buffer pool ${pool} frames (5%).</span>`;
     refreshDisk();
   } catch (e) { $('dErr').textContent = e.message; }
 }
@@ -713,9 +713,9 @@ async function trace() {
     key = r.key; $('tKey').value = key;
     const P = r.page_size;
     $('trTable').innerHTML = '<tr><th>Bước</th><th>Page · vai trò</th><th class="num">Offset trong file</th><th>Buffer pool</th><th>Việc làm trong page</th><th></th></tr>' +
-      r.steps.map((s, i) => `<tr><td>${i + 1}</td><td class="mono">${s.page}<br><span class="muted">${i === 0 ? 'root' : s.leaf ? 'leaf' : 'node trong'} · tầng ${i + 1}</span></td><td class="num mono">${fmt(s.page * P)}</td>
+      r.steps.map((s, i) => `<tr><td>${i + 1}</td><td class="mono">${s.page}<br><span class="muted">${i === 0 ? 'root' : s.leaf ? 'leaf' : 'internal node'} · tầng ${i + 1}</span></td><td class="num mono">${fmt(s.page * P)}</td>
        <td>${s.hit ? '<span class="pill">hit</span>' : '<span class="pill miss">miss → pread</span>'}</td>
-       <td>Binary search trên ${s.keys} slot (≈ ${Math.max(1, Math.ceil(Math.log2(s.keys + 1)))} lần so sánh) → ${s.found ? `<b>khớp ở slot ${s.slot}</b>. Xong.` : s.leaf ? 'không có, leaf → dừng.' : `${s.slot} khóa nhỏ hơn → đi con slot ${s.slot} = page ${s.next}`}</td>
+       <td>Binary search trên ${s.keys} slot (≈ ${Math.max(1, Math.ceil(Math.log2(s.keys + 1)))} lần so sánh) → ${s.found ? `<b>khớp ở slot ${s.slot}</b>. Xong.` : s.leaf ? 'không có, leaf → dừng.' : `${s.slot} key nhỏ hơn → đi con slot ${s.slot} = page ${s.next}`}</td>
        <td><button onclick="showPage(${s.page})">Xem</button></td></tr>`).join('') +
       `<tr><td colspan="6" class="muted">${r.steps.length} fetch · ${r.io.Reads} pread × ${P} B = ${fmt(r.io.Reads * P / 1024)} KB đọc từ đĩa · Get(${esc(key)}) ${r.steps[r.steps.length - 1].found ? 'tìm thấy' : 'không có'}</td></tr>`;
     lastTrace = r.steps; drawTree();
@@ -745,7 +745,7 @@ async function showPage(id) {
     const hex = p.header_hex.match(/../g);
     const owner = []; p.fields.forEach(f => { for (let b = f.from; b <= f.to; b++) owner[b] = f.name; });
     $('pgBody').innerHTML = `
-      <p class="note" style="margin-top:0">Slotted page: mảng slot mọc từ trái sang (sau header 40 B), vùng cell mọc từ phải sang. Còn ${fmt(p.free_space)} B trống. Slot sắp theo khóa để binary search; cell nằm theo thứ tự chèn, nên chèn giữa chỉ phải dời slot 2 B, không dời cell ${p.cell_size} B.</p>
+      <p class="note" style="margin-top:0">Slotted page: mảng slot mọc từ trái sang (sau header 40 B), vùng cell mọc từ phải sang. Còn ${fmt(p.free_space)} B trống. Slot sắp theo key để binary search; cell nằm theo thứ tự insert, nên insert giữa chỉ phải dời slot 2 B, không dời cell ${p.cell_size} B.</p>
       <div class="layout">
         <div style="width:${pct(hdr)}%;background:#14213d" title="header"></div>
         <div style="width:${pct(slotEnd - hdr)}%;background:#5b4b8a" title="slots"></div>
@@ -758,12 +758,12 @@ async function showPage(id) {
           <div class="hexgrid" style="margin:8px 0">${hex.map((h, b) => `<div style="border-bottom-color:${FCOL[owner[b]] || '#ccc'}" title="byte ${b}: ${owner[b] || ''}">${h.toUpperCase()}</div>`).join('')}</div>
           <table>${p.fields.map(f => `<tr><td><i style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${FCOL[f.name]}"></i> <span class="mono">${f.name}</span></td><td class="muted">byte ${f.from}${f.to > f.from ? '–' + f.to : ''}</td><td>${esc(f.value)}</td></tr>`).join('')}</table></div>
         <div><b>Mảng slot và cell</b>
-          <table style="margin-top:8px"><tr><th>Slot @byte</th><th class="num">Cell tại byte</th><th>Khóa</th><th>${p.leaf ? 'child' : 'child (con trái)'}</th></tr>
+          <table style="margin-top:8px"><tr><th>Slot @byte</th><th class="num">Cell tại byte</th><th>Key</th><th>${p.leaf ? 'child' : 'child (con trái)'}</th></tr>
           ${(p.slots || []).slice(0, 40).map(s => `<tr class="${lastTrace && lastTrace.some(t => t.page === id && t.slot === s.index) ? 'sel' : ''}"><td class="mono">${s.index} @${s.at}</td><td class="num mono">${s.offset}</td><td><b>${esc(s.key)}</b><br><span class="mono muted" style="font-size:11px">…${s.key_hex.slice(-16)}</span></td><td>${p.leaf ? '<span class="muted">0 (leaf)</span>' : `<a href="#" onclick="showPage(${s.child});return false">page ${s.child}</a>`}</td></tr>`).join('')}
           ${n > 40 ? `<tr><td colspan="4" class="muted">… ${n - 40} slot nữa</td></tr>` : ''}
           ${!p.leaf ? `<tr><td colspan="3" class="muted">con phải nhất (aux1)</td><td>${(() => { const f = p.fields.find(f => f.name === 'aux1'); const c = parseInt(f.value); return `<a href="#" onclick="showPage(${c});return false">page ${c}</a>`; })()}</td></tr>` : ''}
           </table>
-          <div class="note">Slot j nằm ở byte 40 + 2j và chứa offset của cell. Offset cell không tăng theo slot: đó là dấu vết của thứ tự chèn.</div></div>
+          <div class="note">Slot j nằm ở byte 40 + 2j và chứa offset của cell. Offset cell không tăng theo slot: đó là dấu vết của thứ tự insert.</div></div>
       </div>`;
   } catch (e) { $('pgBody').innerHTML = `<div class="err">${esc(e.message)}</div>`; }
 }

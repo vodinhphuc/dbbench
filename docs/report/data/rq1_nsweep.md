@@ -1,4 +1,4 @@
-| page | thứ tự | N | t | L đo | cận L | fill | tách/insert | 1/(t−1) | ghi/insert | đọc/lookup | hit rate | nạp (s) | lookup/s |
+| page | thứ tự | N | t | L đo | cận L | fill | split/insert | 1/(t−1) | ghi/insert | đọc/lookup | hit rate | nạp (s) | lookup/s |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | 4096 | random | 10,000 | 16 | 3 | 3..4 | 0.685 | 0.047 | 0.067 | 0.294 | 0.436 | 0.852 | 0.010 | 1,569,360 |
 | 4096 | random | 100,000 | 16 | 4 | 4..4 | 0.686 | 0.047 | 0.067 | 0.844 | 1.187 | 0.700 | 0.196 | 748,493 |
