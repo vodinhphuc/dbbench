@@ -1,6 +1,6 @@
 # B-tree trên đĩa: cài đặt, đo đạc và so sánh với lý thuyết
 
-<p class="center"><b>Báo cáo đồ án môn Cấu trúc dữ liệu và Giải thuật</b><br>
+<p class="center"><b>Báo cáo bài tập lớn môn Cấu trúc dữ liệu và Giải thuật</b><br>
 Dự án <code>dbbench</code>, giai đoạn 1: RQ1 và RQ2 · Mã nguồn: <code>github.com/vodinhphuc/dbbench</code></p>
 
 [TOC]
@@ -58,7 +58,7 @@ một **bảng quyết định**: tính chất workload → variant nên dùng.
 - Key so sánh theo byte (`bytes.Compare`); key số nguyên được mã hóa big-endian để thứ tự byte trùng
   thứ tự số.
 - Một luồng ghi, không lock. Dữ liệu chỉ bền vững sau `Flush`; không có WAL hay phục hồi sau
-  sự cố (crash). Đây là phạm vi của đồ án, không phải của một DBMS hoàn chỉnh.
+  sự cố (crash). Đây là phạm vi của bài tập lớn, không phải của một DBMS hoàn chỉnh.
 - Đơn vị chi phí là **page I/O**: mỗi lần đọc hoặc ghi một page qua `pread`/`pwrite`.
 
 ### 4. Ràng buộc và điều kiện
@@ -74,7 +74,7 @@ một **bảng quyết định**: tính chất workload → variant nên dùng.
   không phải biến của nghiên cứu**: kết luận chính dựa trên **số page I/O**, là con số chỉ phụ thuộc
   thuật toán và cấu hình, mang sang máy khác vẫn đúng. Thời gian chỉ là số liệu phụ, luôn ghi kèm môi
   trường. Máy đo là một ví dụ thực tế của kiểu "máy ảo": WSL2 (kernel 6.18) trên Windows, ext4 nằm
-  trong đĩa ảo VHDX, 20 CPU dùng chung với Windows, 31 GiB RAM. Lớp cache của hệ điều hành không delete
+  trong đĩa ảo VHDX, 20 CPU dùng chung với Windows, 31 GiB RAM. Lớp cache của hệ điều hành không xóa
   được (cần quyền root), nên latency có thể tốt hơn thực tế; số page đọc thì không bị ảnh hưởng vì ta
   đếm ngay tại lệnh `pread`.
 
@@ -161,7 +161,7 @@ phụ thuộc tỉ lệ kích thước key (và giá trị) so với kích thư�
 (`ErrBadMeta`) thay vì đọc rác. **Checksum CRC32C** được ghi vào mỗi page trước khi ghi xuống đĩa và
 kiểm tra khi đọc lên; lật một bit bất kỳ đều bị phát hiện.
 
-**Buffer pool.** Một số frame cố định (5% số page dữ liệu). Truy cập page là `Fetch` (pin/pin) rồi
+**Buffer pool.** Một số frame cố định (5% số page dữ liệu). Truy cập page là `Fetch` (pin) rồi
 `Unpin`; trúng cache thì không tốn I/O và không cấp phát bộ nhớ. Khi cần chỗ, thuật toán **Clock**
 (second chance) chọn frame không bị pin có bit tham chiếu bằng 0; dirty frame được ghi xuống trước. Mọi
 thao tác của cây đều đi qua pool, nên `Fetches` đếm I/O logic (số node chạm vào) và `Reads` của pager
@@ -204,11 +204,11 @@ SPLIT-CHILD(x, i):  y = con i của x (đầy, 2t−1 key); z = node mới
 **Duyệt theo thứ tự (Scan)**: duyệt trung thứ tự (con 0, key 0, con 1, ...) bằng ngăn xếp tường minh,
 pin nhiều nhất L page cùng lúc.
 
-### 4. Các variant (RQ2)
+### 4. Các biến thể (RQ2)
 
-Mỗi variant là một "núm vặn" có thật trong các DBMS. Giá trị default là thuật toán của bài giảng.
+Mỗi biến thể là một tinh chỉnh trong các DBMS. Giá trị mặc định là thuật toán của bài giảng.
 
-| Núm (`TreeOptions`) | Default | Variant | Ý tưởng, ở đâu dùng |
+| `TreeOptions` | Default | Variant | Ý tưởng, ở đâu dùng |
 |---|---|---|---|
 | `SplitTiming` | one-pass (split trước) | **split on overflow** (bottom-up) | insert vào leaf trước, chỉ split node thật sự tràn, đi ngược theo đường đã nhớ (nhiều DBMS làm vậy) |
 | `SplitRatio` | 50/50 | **90/10** | khi insert vượt key lớn nhất ở nhánh phải nhất, node trái giữ ~90% (PostgreSQL, InnoDB có tối ưu tương tự cho key tăng dần) |
@@ -231,7 +231,7 @@ Viết bằng Go 1.27, chỉ dùng thư viện chuẩn; biểu đồ bằng Pyth
 | `bench/workload`, `bench/runner` | sinh workload W1–W7, Zipf; một lần đo → một dòng CSV | 558 | 5 |
 | `cmd/bench`, `cmd/runall`, `cmd/repl`, `cmd/web` | chạy một lần đo, chạy ma trận (tiếp tục được nếu dừng giữa chừng), demo REPL và giao diện web | 418 | |
 
-**Kiểm chứng tính đúng** (trước khi tin bất kỳ con số nào):
+**Kiểm chứng tính đúng**:
 
 - Các ví dụ của bài giảng (slide 30 đến 33, 45 đến 49) được phát lại **từng bước**, so từng node.
 - **Invariant checker** `Check()` duyệt toàn cây, kiểm 5 tính chất ở II.1, số bản ghi, không còn page
@@ -367,7 +367,7 @@ Số liệu đầy đủ của mọi ô: phụ lục A.
 - **Phạm vi N** dừng ở 10⁷ bản ghi; xu hướng logarit của chiều cao đã thấy rõ từ 10⁴ đến 10⁷.
 - **Một kiểm tra sanity ban đầu bị sai và đã được sửa:** quy tắc "hit + miss = fetch" quên rằng
   cấp page mới (`NewPage`) cũng tính là một fetch nhưng không đọc gì. 84/178 lần chạy RQ2 (những lần có
-  split internal node pha đo) bị đánh dấu sai. Kiểm lại: ở cả 178 dòng, fetch − hit − miss **đúng bằng** số
+  split internal node trong pha đo) bị đánh dấu sai. Kiểm lại: ở cả 178 dòng, fetch − hit − miss **đúng bằng** số
   page mới cấp (số lần split + số lần split root). Vậy số liệu đúng, chỉ quy tắc sai. Quy tắc đã sửa thành
   hit + miss + page mới = fetch, có thêm cột `new_pages` trong CSV.
 - **Fill factor** ở đây là tỉ lệ slot key được dùng, Records / (số node × (2t − 1)), đúng đại lượng của lý
@@ -381,9 +381,9 @@ Số liệu đầy đủ của mọi ô: phụ lục A.
    meta page, free list nằm trong file, checksum, buffer pool Clock.
 2. **Bám sát bài giảng, có kiểm chứng tự động**: thuật toán default là đúng B-TREE-INSERT và
    B-TREE-DELETE của bài giảng, và các hình trên slide được phát lại thành test. Demo REPL in cây kèm số
-   page sau từng lệnh, nên trước người chấm có thể chạy lại đúng các ví dụ trên slide.
-3. **Variant là các núm vặn có thật trong DBMS** (90/10 split cho key tăng dần, lazy delete, redistribute kiểu
-   B*-tree, split bottom-up), được so sánh định lượng theo workload, rồi tóm lại thành **bảng quyết
+   page sau từng lệnh, nên có thể chạy lại đúng các ví dụ trên slide.
+3. **Variant là các biến thể có thật trong DBMS** (90/10 split cho key tăng dần, lazy delete, redistribute kiểu
+   B*-tree, split bottom-up), được so sánh định lượng theo workload, rồi tổng hợp thành **bảng quyết
    định** dùng được khi chọn cấu hình cho dự án thật.
 4. **Kiểm thử phát hiện lỗi thật**: differential test trên 48 tổ hợp, invariant checker và kiểm tra
    free list đã bắt được các lỗi trong lúc làm, ví dụ một lỗi mất dữ liệu: file 2 page 4 KB mở lại với

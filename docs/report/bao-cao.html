@@ -18,7 +18,7 @@ blockquote { border-left: 3px solid #888; margin-left: 0; padding-left: 4mm; col
 .caption { font-size: 9pt; color: #555; text-align: center; margin: 0 0 4mm; }
 img { max-height: 235mm; width: auto; }
 </style></head><body><h1 id="b-tree-tren-ia-cai-at-o-ac-va-so-sanh-voi-ly-thuyet">B-tree trên đĩa: cài đặt, đo đạc và so sánh với lý thuyết</h1>
-<p class="center"><b>Báo cáo đồ án môn Cấu trúc dữ liệu và Giải thuật</b><br>
+<p class="center"><b>Báo cáo bài tập lớn môn Cấu trúc dữ liệu và Giải thuật</b><br>
 Dự án <code>dbbench</code>, giai đoạn 1: RQ1 và RQ2 · Mã nguồn: <code>github.com/vodinhphuc/dbbench</code></p>
 
 <div class="toc">
@@ -36,7 +36,7 @@ Dự án <code>dbbench</code>, giai đoạn 1: RQ1 và RQ2 · Mã nguồn: <code
 <li><a href="#1-ly-thuyet-b-tree-clrs-18-lecture-6">1. Lý thuyết B-tree (CLRS 18, Lecture 6)</a></li>
 <li><a href="#2-thiet-ke-luu-tru-tren-ia">2. Thiết kế lưu trữ trên đĩa</a></li>
 <li><a href="#3-thuat-toan">3. Thuật toán</a></li>
-<li><a href="#4-cac-variant-rq2">4. Các variant (RQ2)</a></li>
+<li><a href="#4-cac-bien-the-rq2">4. Các biến thể (RQ2)</a></li>
 </ul>
 </li>
 <li><a href="#iii-chuong-trinh-va-anh-gia">III. Chương trình và đánh giá</a><ul>
@@ -148,7 +148,7 @@ một <strong>bảng quyết định</strong>: tính chất workload → variant
 <li>Key so sánh theo byte (<code>bytes.Compare</code>); key số nguyên được mã hóa big-endian để thứ tự byte trùng
   thứ tự số.</li>
 <li>Một luồng ghi, không lock. Dữ liệu chỉ bền vững sau <code>Flush</code>; không có WAL hay phục hồi sau
-  sự cố (crash). Đây là phạm vi của đồ án, không phải của một DBMS hoàn chỉnh.</li>
+  sự cố (crash). Đây là phạm vi của bài tập lớn, không phải của một DBMS hoàn chỉnh.</li>
 <li>Đơn vị chi phí là <strong>page I/O</strong>: mỗi lần đọc hoặc ghi một page qua <code>pread</code>/<code>pwrite</code>.</li>
 </ul>
 <h3 id="4-rang-buoc-va-ieu-kien">4. Ràng buộc và điều kiện</h3>
@@ -164,7 +164,7 @@ một <strong>bảng quyết định</strong>: tính chất workload → variant
   không phải biến của nghiên cứu</strong>: kết luận chính dựa trên <strong>số page I/O</strong>, là con số chỉ phụ thuộc
   thuật toán và cấu hình, mang sang máy khác vẫn đúng. Thời gian chỉ là số liệu phụ, luôn ghi kèm môi
   trường. Máy đo là một ví dụ thực tế của kiểu "máy ảo": WSL2 (kernel 6.18) trên Windows, ext4 nằm
-  trong đĩa ảo VHDX, 20 CPU dùng chung với Windows, 31 GiB RAM. Lớp cache của hệ điều hành không delete
+  trong đĩa ảo VHDX, 20 CPU dùng chung với Windows, 31 GiB RAM. Lớp cache của hệ điều hành không xóa
   được (cần quyền root), nên latency có thể tốt hơn thực tế; số page đọc thì không bị ảnh hưởng vì ta
   đếm ngay tại lệnh <code>pread</code>.</li>
 </ul>
@@ -235,7 +235,7 @@ phụ thuộc tỉ lệ kích thước key (và giá trị) so với kích thư�
 đầu và độ dài free list, và băm SHA-256 của <code>TreeOptions</code>. Mở lại file với cấu hình khác bị từ chối
 (<code>ErrBadMeta</code>) thay vì đọc rác. <strong>Checksum CRC32C</strong> được ghi vào mỗi page trước khi ghi xuống đĩa và
 kiểm tra khi đọc lên; lật một bit bất kỳ đều bị phát hiện.</p>
-<p><strong>Buffer pool.</strong> Một số frame cố định (5% số page dữ liệu). Truy cập page là <code>Fetch</code> (pin/pin) rồi
+<p><strong>Buffer pool.</strong> Một số frame cố định (5% số page dữ liệu). Truy cập page là <code>Fetch</code> (pin) rồi
 <code>Unpin</code>; trúng cache thì không tốn I/O và không cấp phát bộ nhớ. Khi cần chỗ, thuật toán <strong>Clock</strong>
 (second chance) chọn frame không bị pin có bit tham chiếu bằng 0; dirty frame được ghi xuống trước. Mọi
 thao tác của cây đều đi qua pool, nên <code>Fetches</code> đếm I/O logic (số node chạm vào) và <code>Reads</code> của pager
@@ -302,12 +302,12 @@ trên.</p>
 </table>
 <p><strong>Duyệt theo thứ tự (Scan)</strong>: duyệt trung thứ tự (con 0, key 0, con 1, ...) bằng ngăn xếp tường minh,
 pin nhiều nhất L page cùng lúc.</p>
-<h3 id="4-cac-variant-rq2">4. Các variant (RQ2)</h3>
-<p>Mỗi variant là một "núm vặn" có thật trong các DBMS. Giá trị default là thuật toán của bài giảng.</p>
+<h3 id="4-cac-bien-the-rq2">4. Các biến thể (RQ2)</h3>
+<p>Mỗi biến thể là một tinh chỉnh trong các DBMS. Giá trị mặc định là thuật toán của bài giảng.</p>
 <table>
 <thead>
 <tr>
-<th>Núm (<code>TreeOptions</code>)</th>
+<th><code>TreeOptions</code></th>
 <th>Default</th>
 <th>Variant</th>
 <th>Ý tưởng, ở đâu dùng</th>
@@ -397,7 +397,7 @@ pin nhiều nhất L page cùng lúc.</p>
 </tr>
 </tbody>
 </table>
-<p><strong>Kiểm chứng tính đúng</strong> (trước khi tin bất kỳ con số nào):</p>
+<p><strong>Kiểm chứng tính đúng</strong>:</p>
 <ul>
 <li>Các ví dụ của bài giảng (slide 30 đến 33, 45 đến 49) được phát lại <strong>từng bước</strong>, so từng node.</li>
 <li><strong>Invariant checker</strong> <code>Check()</code> duyệt toàn cây, kiểm 5 tính chất ở II.1, số bản ghi, không còn page
@@ -1141,7 +1141,7 @@ throughput dao động 6% và p99 tới 12%. Điều này xác nhận lựa ch�
 <li><strong>Phạm vi N</strong> dừng ở 10⁷ bản ghi; xu hướng logarit của chiều cao đã thấy rõ từ 10⁴ đến 10⁷.</li>
 <li><strong>Một kiểm tra sanity ban đầu bị sai và đã được sửa:</strong> quy tắc "hit + miss = fetch" quên rằng
   cấp page mới (<code>NewPage</code>) cũng tính là một fetch nhưng không đọc gì. 84/178 lần chạy RQ2 (những lần có
-  split internal node pha đo) bị đánh dấu sai. Kiểm lại: ở cả 178 dòng, fetch − hit − miss <strong>đúng bằng</strong> số
+  split internal node trong pha đo) bị đánh dấu sai. Kiểm lại: ở cả 178 dòng, fetch − hit − miss <strong>đúng bằng</strong> số
   page mới cấp (số lần split + số lần split root). Vậy số liệu đúng, chỉ quy tắc sai. Quy tắc đã sửa thành
   hit + miss + page mới = fetch, có thêm cột <code>new_pages</code> trong CSV.</li>
 <li><strong>Fill factor</strong> ở đây là tỉ lệ slot key được dùng, Records / (số node × (2t − 1)), đúng đại lượng của lý
@@ -1155,9 +1155,9 @@ throughput dao động 6% và p99 tới 12%. Điều này xác nhận lựa ch�
    meta page, free list nằm trong file, checksum, buffer pool Clock.</li>
 <li><strong>Bám sát bài giảng, có kiểm chứng tự động</strong>: thuật toán default là đúng B-TREE-INSERT và
    B-TREE-DELETE của bài giảng, và các hình trên slide được phát lại thành test. Demo REPL in cây kèm số
-   page sau từng lệnh, nên trước người chấm có thể chạy lại đúng các ví dụ trên slide.</li>
-<li><strong>Variant là các núm vặn có thật trong DBMS</strong> (90/10 split cho key tăng dần, lazy delete, redistribute kiểu
-   B*-tree, split bottom-up), được so sánh định lượng theo workload, rồi tóm lại thành <strong>bảng quyết
+   page sau từng lệnh, nên có thể chạy lại đúng các ví dụ trên slide.</li>
+<li><strong>Variant là các biến thể có thật trong DBMS</strong> (90/10 split cho key tăng dần, lazy delete, redistribute kiểu
+   B*-tree, split bottom-up), được so sánh định lượng theo workload, rồi tổng hợp thành <strong>bảng quyết
    định</strong> dùng được khi chọn cấu hình cho dự án thật.</li>
 <li><strong>Kiểm thử phát hiện lỗi thật</strong>: differential test trên 48 tổ hợp, invariant checker và kiểm tra
    free list đã bắt được các lỗi trong lúc làm, ví dụ một lỗi mất dữ liệu: file 2 page 4 KB mở lại với

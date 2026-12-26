@@ -47,9 +47,9 @@ go test -v -run 'Lecture|Case2b' ./btree/
 
 ## 5. Variants (10 min, RQ2)
 
-- `insertBottomUp` (insert.go): descend remembering `path`, insert into the leaf, split upward only on
+- All in `btree/variants.go`. `insertBottomUp`: descend remembering `path`, insert into the leaf, split upward only on
   overflow. It decodes nodes into memory (`mnode`) because 2t keys may not fit in one page.
-- `splitIndex`: 90/10 = `⌈0.9·m⌉ − 1` keys stay left, only on the rightmost path.
+- `insertTuned` + `splitIndex`: 90/10 = `⌈0.9·m⌉ − 1` keys stay left, only on the rightmost path.
 - `redistribute` + `rotateLeft`/`rotateRight`: push one key to a sibling with room instead of splitting.
 - `deleteBottomUp(key, min)`: the **same code** for fix-underflow (min = t−1) and lazy (min = 1).
 
@@ -57,7 +57,7 @@ go test -v -run 'Lecture|Case2b' ./btree/
 
 - `btree/check.go`: the 5 invariants + no pinned frames + no leaked pages.
 - `btree/random_test.go` `differential`: random ops on the tree and on a Go `map`, compared after every
-  op, for all 48 option combinations (`TestDifferentialAllOptions`).
+  op, for all 36 valid option combinations (`TestDifferentialAllOptions`).
 
 ## 7. Measuring (5 min)
 
