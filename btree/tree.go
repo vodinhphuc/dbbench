@@ -24,6 +24,8 @@ type Tree struct {
 	records uint64
 
 	splits, merges, borrows, redistributions uint64
+
+	held []*bufferpool.Frame // nodes pinned by the running operation (see node.go)
 }
 
 func init() {
@@ -174,28 +176,23 @@ func (tr *Tree) Close() error {
 // each node, search its keys; stop if found, give up at a leaf, otherwise
 // descend into the child between the two neighbouring keys. Cost: one page
 // fetch per level visited, at most L.
-func (tr *Tree) Get(key []byte) ([]byte, bool, error) {
+func (tr *Tree) Get(key []byte) (value []byte, found bool, err error) {
 	if len(key) != tr.keySize {
 		return nil, false, index.ErrKeySize
 	}
-	id := tr.root
+	defer tr.catch(len(tr.held), &err)
+
+	x := tr.read(tr.root)
 	for {
-		f, err := tr.fetch(id)
-		if err != nil {
-			return nil, false, err
-		}
-		i, found := tr.search(f.Data, key)
+		i, found := tr.search(x.Data, key)
 		if found {
-			v := append([]byte(nil), tr.val(f.Data, i)...) // copy: the frame may be reused (REQ-IDX-06)
-			tr.unpin(f)
-			return v, true, nil
+			value = append(value, tr.val(x.Data, i)...) // copy: the frame may be reused (REQ-IDX-06)
 		}
-		if isLeaf(f.Data) {
-			tr.unpin(f)
-			return nil, false, nil
+		if found || isLeaf(x.Data) {
+			tr.unpin(x)
+			return value, found, nil
 		}
-		id = child(f.Data, i)
-		tr.unpin(f)
+		x = tr.goDown(x, i)
 	}
 }
 

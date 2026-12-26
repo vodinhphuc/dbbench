@@ -39,14 +39,23 @@ func setChild(buf []byte, i int, id pager.PageID) {
 	binary.LittleEndian.PutUint64(page.Cell(buf, i), uint64(id))
 }
 
-// cellChild reads the child pointer stored in a raw cell.
-func cellChild(cell []byte) pager.PageID { return pager.PageID(binary.LittleEndian.Uint64(cell)) }
+// cellChild and setCellChild access the child pointer of a raw cell.
+func cellChild(cell []byte) pager.PageID        { return pager.PageID(binary.LittleEndian.Uint64(cell)) }
+func setCellChild(cell []byte, id pager.PageID) { binary.LittleEndian.PutUint64(cell, uint64(id)) }
 
 // makeCell builds a cell from a child pointer and a key+value slice.
 func (t *Tree) makeCell(c pager.PageID, kvb []byte) []byte {
 	cell := make([]byte, t.cellSize)
 	binary.LittleEndian.PutUint64(cell, uint64(c))
 	copy(cell[8:], kvb)
+	return cell
+}
+
+// leafCell builds a leaf's cell (no child).
+func (t *Tree) leafCell(key, value []byte) []byte {
+	cell := make([]byte, t.cellSize)
+	copy(cell[8:], key)
+	copy(cell[8+t.keySize:], value)
 	return cell
 }
 
@@ -94,8 +103,17 @@ func copyCell(buf []byte, i int) []byte { return append([]byte(nil), page.Cell(b
 // fetch, unpin, dirty and newNode wrap the pool so every node access is
 // counted and every change is recorded.
 func (t *Tree) fetch(id pager.PageID) (*bufferpool.Frame, error) { return t.bp.Fetch(id) }
-func (t *Tree) unpin(f *bufferpool.Frame)                        { t.bp.Unpin(f, false) }
 func (t *Tree) dirty(f *bufferpool.Frame)                        { t.bp.MarkDirty(f) }
+
+func (t *Tree) unpin(f *bufferpool.Frame) {
+	for i := len(t.held) - 1; i >= 0; i-- { // almost always one of the last
+		if t.held[i] == f {
+			t.held = append(t.held[:i], t.held[i+1:]...)
+			break
+		}
+	}
+	t.bp.Unpin(f, false)
+}
 
 func (t *Tree) newNode(leaf bool) (*bufferpool.Frame, error) {
 	f, err := t.bp.NewPage()
@@ -106,9 +124,69 @@ func (t *Tree) newNode(leaf bool) (*bufferpool.Frame, error) {
 	return f, nil
 }
 
+// ---- page access for the algorithms (insert.go, delete.go, variants.go) ----
+//
+// read and alloc return a pinned node and never fail as far as the caller
+// can see: a storage error panics with storageError, and the public
+// operation (Get, Put, Delete) turns it back into an error with catch. The
+// algorithms therefore read like the lecture's pseudocode. The rule that
+// remains: every node from read / readChild / alloc needs one unpin.
+
+type storageError struct{ err error }
+
+// read is the lecture's DISK-READ.
+func (t *Tree) read(id pager.PageID) *bufferpool.Frame { return t.hold(t.fetch(id)) }
+
+// alloc is the lecture's ALLOCATE-NODE.
+func (t *Tree) alloc(leaf bool) *bufferpool.Frame { return t.hold(t.newNode(leaf)) }
+
+// readChild reads child i of x; x stays pinned.
+func (t *Tree) readChild(x *bufferpool.Frame, i int) *bufferpool.Frame {
+	return t.read(child(x.Data, i))
+}
+
+// goDown unpins x and reads its child i.
+func (t *Tree) goDown(x *bufferpool.Frame, i int) *bufferpool.Frame {
+	id := child(x.Data, i)
+	t.unpin(x)
+	return t.read(id)
+}
+
+// full reports whether x holds the maximum of 2t − 1 keys.
+func (t *Tree) full(x *bufferpool.Frame) bool { return nkeys(x.Data) == t.maxKeys }
+
 // freeNode unpins f and returns its page to the free list.
-func (t *Tree) freeNode(f *bufferpool.Frame) error {
+func (t *Tree) freeNode(f *bufferpool.Frame) {
 	id := f.ID
 	t.unpin(f)
-	return t.bp.FreePage(id)
+	if err := t.bp.FreePage(id); err != nil {
+		panic(storageError{err})
+	}
+}
+
+// hold records a pinned frame, so catch can release it after an error.
+func (t *Tree) hold(f *bufferpool.Frame, err error) *bufferpool.Frame {
+	if err != nil {
+		panic(storageError{err})
+	}
+	t.held = append(t.held, f)
+	return f
+}
+
+// catch is deferred by the public operations. On a storageError it unpins
+// what the operation still held (everything after the first mark frames)
+// and stores the error in *err. Any other panic is a bug and continues.
+func (t *Tree) catch(mark int, err *error) {
+	r := recover()
+	if r == nil {
+		return
+	}
+	se, ok := r.(storageError)
+	if !ok {
+		panic(r)
+	}
+	for len(t.held) > mark {
+		t.unpin(t.held[len(t.held)-1])
+	}
+	*err = se.err
 }

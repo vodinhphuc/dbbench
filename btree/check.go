@@ -54,7 +54,7 @@ func (tr *Tree) Check() error {
 		if tr.opts.Tree.Delete == DeleteLazy {
 			min = 1
 		}
-		if tr.opts.Tree.SplitRatio == Skewed9010 && rightmost {
+		if tr.opts.Tree.SplitRatio != Even5050 && rightmost {
 			min = 1
 		}
 		if n > tr.maxKeys || (!isRoot && n < min) {
